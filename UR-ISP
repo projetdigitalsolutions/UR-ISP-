@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="my">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#123b78">
+  <title>UR ISP Portal</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --primary: #123b78;
+      --primary-light: #1e4e96;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --ok: #16a34a;
+      --warn: #d97706;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+    }
+    .topbar {
+      background: var(--primary);
+      color: #fff;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .brand { font-weight: 800; font-size: 16px; letter-spacing: .3px; }
+    .sub { font-size: 11px; opacity: .85; font-weight: 500; }
+    .container { max-width: 960px; margin: 0 auto; padding: 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 10px rgba(15,23,42,.04);
+    }
+    .login-box { max-width: 380px; margin: 48px auto; }
+    h2, h3 { margin: 0 0 12px; }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 10px 0 4px; }
+    input, select {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 14px;
+      background: #fff;
+    }
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--primary);
+      color: #fff;
+    }
+    button.secondary { background: #e2e8f0; color: var(--text); }
+    button.danger { background: var(--danger); color: #fff; }
+    button.full { width: 100%; margin-top: 14px; padding: 12px; }
+    .msg { font-size: 13px; margin-top: 10px; padding: 9px 12px; border-radius: 8px; display: none; }
+    .msg.err { display: block; background: #fee2e2; color: #991b1b; }
+    .msg.ok { display: block; background: #dcfce7; color: #166534; }
+    .hidden { display: none !important; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 600px) { .row { grid-template-columns: 1fr; } }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 700;
+      background: #e2e8f0;
+    }
+    .badge.PRO { background: #dcfce7; color: #166534; }
+    .badge.GROWTH { background: #dbeafe; color: #1e40af; }
+    .badge.FREE { background: #fef3c7; color: #92400e; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 12px; }
+    .table-wrap { overflow-x: auto; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    .tab-btn { background: #e2e8f0; color: var(--text); font-size: 13px; padding: 8px 12px; }
+    .tab-btn.active { background: var(--primary); color: #fff; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <div class="brand">UR ISP</div>
+      <div class="sub" id="userBadge">Portal Login</div>
+    </div>
+    <button id="logoutBtn" class="secondary hidden" style="padding:7px 12px;font-size:12px;">Logout</button>
+  </header>
+
+  <main class="container">
+    <!-- LOGIN VIEW -->
+    <section id="loginView" class="card login-box">
+      <h2>UR ISP Login</h2>
+      <p style="font-size:13px;color:var(--muted);margin:0 0 12px;">Auth Key ထည့်၍ စနစ်သို့ ဝင်ရောက်ပါ။</p>
+      <label for="authKeyInput">Auth Key</label>
+      <input id="authKeyInput" type="password" placeholder="ဥပမာ: UR-ADMIN-2026" autocomplete="off">
+      <button id="loginBtn" class="full">Login ဝင်ရောက်ရန်</button>
+      <div id="loginMsg" class="msg"></div>
+    </section>
+
+    <!-- APP VIEW -->
+    <section id="appView" class="hidden">
+      <div class="tabs" id="navTabs"></div>
+
+      <!-- SUPERADMIN: CLIENTS -->
+      <div id="panelClients" class="hidden">
+        <div class="card">
+          <h3>ISP Client အသစ်ထည့်ရန်</h3>
+          <div class="row">
+            <div>
+              <label>ISP ID</label>
+              <input id="newIspId" placeholder="ISP-002">
+            </div>
+            <div>
+              <label>ISP Name</label>
+              <input id="newIspName" placeholder="Example Net ISP">
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label>Plan Tier</label>
+              <select id="newPlan">
+                <option value="FREE">FREE (Max 4 Users)</option>
+                <option value="GROWTH">GROWTH (Max 15 Users)</option>
+                <option value="PRO">PRO (Unlimited)</option>
+              </select>
+            </div>
+            <div>
+              <label>Paid Until</label>
+              <input id="newPaidUntil" type="date">
+            </div>
+          </div>
+          <button id="addClientBtn" style="margin-top:12px;">+ Client ထည့်မည်</button>
+          <div id="clientMsg" class="msg"></div>
+        </div>
+
+        <div class="card">
+          <h3>Clients စာရင်း</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ISP ID</th>
+                  <th>Name</th>
+                  <th>Plan</th>
+                  <th>Max Users</th>
+                  <th>Paid Until</th>
+                </tr>
+              </thead>
+              <tbody id="clientsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ISP: TICKETS -->
+      <div id="panelTickets" class="hidden">
+        <div class="card">
+          <h3>Ticket အသစ်ဖန်တီးရန်</h3>
+          <div class="row">
+            <div>
+              <label>Customer Name</label>
+              <input id="tName" placeholder="U Kyaw">
+            </div>
+            <div>
+              <label>Phone</label>
+              <input id="tPhone" placeholder="09xxxxxxxxx">
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label>Address</label>
+              <input id="tAddr" placeholder="Shwepyithar">
+            </div>
+            <div>
+              <label>Issue Type</label>
+              <select id="tType">
+                <option value="INSTALL">INSTALL</option>
+                <option value="COMPLAIN">COMPLAIN</option>
+              </select>
+            </div>
+          </div>
+          <button id="addTicketBtn" style="margin-top:12px;">+ Ticket ထည့်မည်</button>
+          <div id="ticketMsg" class="msg"></div>
+        </div>
+
+        <div class="card">
+          <h3>Tickets စာရင်း</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Customer</th>
+                  <th>Phone</th>
+                  <th>Type</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="ticketsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // 1. Supabase Config
+    const SUPABASE_URL = "https://tnwpqqaqngeaijxzrdvo.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_yXAWmKTLZCAmsMc0GGpNrA_E0N0hvRp";
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let currentUser = null;
+
+    const $ = id => document.getElementById(id);
+    const showMsg = (el, text, type = 'ok') => {
+      el.textContent = text;
+      el.className = 'msg ' + type;
+    };
+
+    // 2. Login
+    async function handleLogin() {
+      const key = $('authKeyInput').value.trim();
+      const msg = $('loginMsg');
+      if (!key) return showMsg(msg, 'Auth Key ထည့်ပေးပါ။', 'err');
+
+      $('loginBtn').disabled = true;
+      const { data, error } = await sb
+        .from('users')
+        .select('*')
+        .eq('auth_key', key)
+        .eq('is_active', true)
+        .limit(1);
+
+      $('loginBtn').disabled = false;
+
+      if (error) return showMsg(msg, 'Error: ' + error.message, 'err');
+      if (!data || data.length === 0) return showMsg(msg, 'Auth Key မမှန်ပါ။', 'err');
+
+      currentUser = data[0];
+      localStorage.setItem('ur_isp_session', JSON.stringify(currentUser));
+      enterApp();
+    }
+
+    function enterApp() {
+      $('loginView').classList.add('hidden');
+      $('appView').classList.remove('hidden');
+      $('logoutBtn').classList.remove('hidden');
+      $('userBadge').textContent = `${currentUser.username} • ${currentUser.role} (${currentUser.isp_id})`;
+
+      const tabs = $('navTabs');
+      tabs.innerHTML = '';
+
+      if (currentUser.role === 'SUPERADMIN') {
+        addTab('Clients Control', 'panelClients', loadClients, true);
+        addTab('Tickets', 'panelTickets', loadTickets, false);
+      } else {
+        addTab('Tickets', 'panelTickets', loadTickets, true);
+      }
+    }
+
+    function addTab(label, panelId, loader, isDefault) {
+      const btn = document.createElement('button');
+      btn.className = 'tab-btn' + (isDefault ? ' active' : '');
+      btn.textContent = label;
+      btn.onclick = () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        ['panelClients', 'panelTickets'].forEach(p => $(p).classList.add('hidden'));
+        $(panelId).classList.remove('hidden');
+        if (loader) loader();
+      };
+      $('navTabs').appendChild(btn);
+      if (isDefault) {
+        $(panelId).classList.remove('hidden');
+        if (loader) loader();
+      }
+    }
+
+    // 3. Superadmin: Clients
+    async function loadClients() {
+      const { data, error } = await sb.from('clients').select('*').order('created_at', { ascending: false });
+      const body = $('clientsBody');
+      if (error) { body.innerHTML = `<tr><td colspan="5">${error.message}</td></tr>`; return; }
+      body.innerHTML = (data || []).map(c => `
+        <tr>
+          <td><b>${c.isp_id}</b></td>
+          <td>${c.isp_name}</td>
+          <td><span class="badge ${c.plan_assigned}">${c.plan_assigned}</span></td>
+          <td>${c.max_users_plan}</td>
+          <td>${c.paid_until || '-'}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function addClient() {
+      const isp_id = $('newIspId').value.trim().toUpperCase();
+      const isp_name = $('newIspName').value.trim();
+      const plan_assigned = $('newPlan').value;
+      const paid_until = $('newPaidUntil').value || null;
+      const max_users_plan = plan_assigned === 'PRO' ? 999 : (plan_assigned === 'GROWTH' ? 15 : 4);
+      const msg = $('clientMsg');
+
+      if (!isp_id || !isp_name) return showMsg(msg, 'ISP ID နဲ့ Name ဖြည့်ပေးပါ။', 'err');
+
+      const { error } = await sb.from('clients').insert([{ isp_id, isp_name, plan_assigned, max_users_plan, paid_until }]);
+      if (error) return showMsg(msg, 'Error: ' + error.message, 'err');
+
+      showMsg(msg, `${isp_name} (${isp_id}) ထည့်သွင်းပြီးပါပြီ။`, 'ok');
+      $('newIspId').value = '';
+      $('newIspName').value = '';
+      loadClients();
+    }
+
+    // 4. ISP: Tickets
+    async function loadTickets() {
+      let query = sb.from('tickets').select('*').order('created_at', { ascending: false });
+      if (currentUser.role !== 'SUPERADMIN') {
+        query = query.eq('isp_id', currentUser.isp_id);
+      }
+      const { data, error } = await query;
+      const body = $('ticketsBody');
+      if (error) { body.innerHTML = `<tr><td colspan="4">${error.message}</td></tr>`; return; }
+      body.innerHTML = (data || []).map(t => `
+        <tr>
+          <td><b>${t.customer_name}</b></td>
+          <td>${t.phone || '-'}</td>
+          <td>${t.issue_type}</td>
+          <td><span class="badge">${t.status}</span></td>
+        </tr>
+      `).join('') || '<tr><td colspan="4">Ticket မရှိသေးပါ။</td></tr>';
+    }
+
+    async function addTicket() {
+      const customer_name = $('tName').value.trim();
+      const phone = $('tPhone').value.trim();
+      const address = $('tAddr').value.trim();
+      const issue_type = $('tType').value;
+      const msg = $('ticketMsg');
+
+      if (!customer_name) return showMsg(msg, 'Customer Name ဖြည့်ပေးပါ။', 'err');
+
+      const { error } = await sb.from('tickets').insert([{
+        isp_id: currentUser.isp_id,
+        customer_name, phone, address, issue_type, status: 'OPEN'
+      }]);
+      if (error) return showMsg(msg, 'Error: ' + error.message, 'err');
+
+      showMsg(msg, 'Ticket အသစ် ထည့်သွင်းပြီးပါပြီ။', 'ok');
+      $('tName').value = ''; $('tPhone').value = ''; $('tAddr').value = '';
+      loadTickets();
+    }
+
+    // Events
+    $('loginBtn').onclick = handleLogin;
+    $('authKeyInput').addEventListener('keydown', e => { if (e.key === 'Enter') handleLogin(); });
+    $('addClientBtn').onclick = addClient;
+    $('addTicketBtn').onclick = addTicket;
+    $('logoutBtn').onclick = () => {
+      localStorage.removeItem('ur_isp_session');
+      location.reload();
+    };
+
+    // Auto-restore session
+    const saved = localStorage.getItem('ur_isp_session');
+    if (saved) {
+      currentUser = JSON.parse(saved);
+      enterApp();
+    }
+  </script>
+</body>
+</html>
