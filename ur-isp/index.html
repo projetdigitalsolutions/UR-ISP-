@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UR-ISP</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <h1>UR-ISP Management System</h1>
+  <p>Supabase connection test</p>
+
+  <script>
+    const SUPABASE_URL = "https://tnwpqqaqngeaijxzrdvo.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_yXAWmKTLZCAmsMc0GGpNrA_E0N0hvRp";
+
+    const db = window.supabase.createClient(
+      SUPABASE_URL,
+      SUPABASE_ANON_KEY
+    );
+
+    async function testConnection() {
+      const { data, error } = await db
+        .from("profiles")
+        .select("id, platform_role")
+        .limit(1);
+
+      if (error) {
+        console.error("Connection error:", error.message);
+        return;
+      }
+
+      console.log("Supabase connected:", data);
+    }
+
+    testConnection();
+  </script>
+</body>
+</html>
