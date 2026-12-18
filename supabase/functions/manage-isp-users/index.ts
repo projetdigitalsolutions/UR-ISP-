@@ -141,6 +141,24 @@ Deno.serve(async (req) => {
       return reply({ ok: true });
     }
 
+    if (action === "update_admin_email") {
+      if (!isOwner) return reply({ error: "Owner access required" }, 403);
+      const targetUserId = String(body.user_id || "").trim();
+      const ispId = String(body.isp_id || "").trim();
+      const email = String(body.email || "").trim().toLowerCase();
+      if (!targetUserId || !ispId || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+        return reply({ error: "A valid email address is required" }, 400);
+      const { data: targetMember } = await adminClient.from("isp_members")
+        .select("role").eq("user_id", targetUserId).eq("isp_id", ispId).maybeSingle();
+      if (!targetMember || targetMember.role !== "admin")
+        return reply({ error: "Target is not an Admin account in this ISP" }, 404);
+      const { error: updateErr } = await adminClient.auth.admin.updateUserById(targetUserId, {
+        email, email_confirm: true,
+      });
+      if (updateErr) return reply({ error: updateErr.message }, 400);
+      return reply({ ok: true, email });
+    }
+
     if (action === "list_isp_admins") {
       if (!isOwner) return reply({ error: "Owner access required" }, 403);
       const { data: clients, error: clientsErr } = await adminClient.from("clients").select("isp_id,isp_name,plan_assigned").order("isp_name");
