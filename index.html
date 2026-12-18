@@ -293,13 +293,13 @@ async function renderField(){
    '<div><label>Root Cause / Repair Cause</label><input name="root_cause" '+(!isInstall?'required':'')+'></div>'+
    '<div style="grid-column:1/-1"><label>Work Result / Remarks *</label><textarea name="report_text" rows="3" required></textarea></div>'+
    '<div style="grid-column:1/-1"><label>Photo Proof (JPG / PNG / WEBP, max 8MB)</label><input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></div>'+
-   '<div style="grid-column:1/-1"><h4>Used Materials</h4><div id="materials"></div><button type="button" class="secondary" id="addMaterial">+ Add Material</button></div>'+
+   '<div style="grid-column:1/-1"><h4>Used Materials</h4><label class="inline"><input name="no_materials" type="checkbox" value="yes" checked style="width:auto"> No materials used (မရှိပါ)</label><div id="materials"></div><button type="button" class="secondary" id="addMaterial">+ Add Material</button></div>'+
    '<div style="grid-column:1/-1"><button>Submit Completion Report</button></div></form>';
   const addMaterial=()=>{
    if(!inv?.length){msg("Inventory material မရှိသေးပါ။ Admin ထံ ဆက်သွယ်ပါ။","error");return;}
    const d=document.createElement("div");d.className="formgrid material-row";
    d.innerHTML='<div><label>Material</label><select class="mat-id">'+inv.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.item_name)+'</option>').join("")+'</select></div><div><label>Qty Used</label><input class="mat-qty" type="number" min="1" step="1" value="1"></div>';
-   $("materials").appendChild(d);
+   $("materials").appendChild(d);$("fieldReportForm").elements.no_materials.checked=false;
   };
   $("addMaterial").onclick=addMaterial;
   $("fieldReportForm").onsubmit=async e=>{
@@ -308,7 +308,8 @@ async function renderField(){
     const f=Object.fromEntries(new FormData(e.target));
     const materialRows=[...document.querySelectorAll("#materials .material-row")];
     const materials=materialRows.map(r=>({inventory_id:r.querySelector(".mat-id").value,qty:Number(r.querySelector(".mat-qty").value)}));
-    if(["COMPLAIN","RELOCATION"].includes(String(t.issue_type).toUpperCase())&&!materials.length)throw new Error("Complain / Relocation အတွက် အသုံးပြုပစ္စည်း သို့မဟုတ် Material row ထည့်ပါ။");
+    const noMaterials=e.target.elements.no_materials.checked;
+    if(["COMPLAIN","RELOCATION"].includes(String(t.issue_type).toUpperCase())&&!noMaterials&&!materials.length)throw new Error("Material ထည့်ပါ သို့မဟုတ် No materials used ကို ရွေးပါ။");
     let photoPath="";
     const photo=e.target.elements.photo.files[0];
     if(photo){
