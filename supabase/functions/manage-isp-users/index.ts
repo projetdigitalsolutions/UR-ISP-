@@ -110,6 +110,55 @@ Deno.serve(async (req) => {
       return reply({ ok: true, isp_id: ispId, admin_user_id: uid });
     }
 
+    if (action === "list_members") {
+      const ispId = String(body.isp_id || "").trim();
+      if (!ispId) return reply({ error: "ISP ID is required" }, 400);
+      const { data: callerMember } = await adminClient.from("isp_members").select("id,role,is_active").eq("user_id", caller.id).eq("isp_id", ispId).maybeSingle();
+      if (!isOwner && (!callerMember || callerMember.role !== "admin" || !callerMember.is_active)) return reply({ error: "ISP Admin access required" }, 403);
+      const { data: members, error: membersErr } = await adminClient.from("isp_members").select("id,user_id,role,is_active").eq("isp_id", ispId).order("created_at");
+      if (membersErr) return reply({ error: membersErr.message }, 500);
+      const result = await Promise.all((members || []).map(async (m: any) => {
+        const [{ data: profile }, { data: authUser }] = await Promise.all([
+          adminClient.from("profiles").select("display_name").eq("id", m.user_id).maybeSingle(),
+          adminClient.auth.admin.getUserById(m.user_id),
+        ]);
+        return { ...m, email: authUser?.user?.email || "", display_name: profile?.display_name || "" };
+      }));
+      return reply({ members: result });
+    }
+
+    if (action === "reset_password") {
+      const targetUserId = String(body.user_id || "").trim();
+      const password = String(body.password || "");
+      const ispId = String(body.isp_id || "").trim();
+      if (!targetUserId || !ispId || password.length < 8) return reply({ error: "User, ISP and a password of at least 8 characters are required" }, 400);
+      const { data: callerMember } = await adminClient.from("isp_members").select("id,role,is_active").eq("user_id", caller.id).eq("isp_id", ispId).maybeSingle();
+      const { data: targetMember } = await adminClient.from("isp_members").select("id,role,is_active").eq("user_id", targetUserId).eq("isp_id", ispId).maybeSingle();
+      if (!targetMember) return reply({ error: "Target user does not belong to this ISP" }, 404);
+      if (!isOwner && (!callerMember || callerMember.role !== "admin" || !callerMember.is_active || targetMember.role === "admin")) return reply({ error: "Only the platform Owner can reset an ISP Admin password" }, 403);
+      const { error: updateErr } = await adminClient.auth.admin.updateUserById(targetUserId, { password });
+      if (updateErr) return reply({ error: updateErr.message }, 400);
+      return reply({ ok: true });
+    }
+
+    if (action === "list_isp_admins") {
+      if (!isOwner) return reply({ error: "Owner access required" }, 403);
+      const { data: clients, error: clientsErr } = await adminClient.from("clients").select("isp_id,isp_name,plan_assigned").order("isp_name");
+      if (clientsErr) return reply({ error: clientsErr.message }, 500);
+      const result = await Promise.all((clients || []).map(async (client: any) => {
+        const { data: admins } = await adminClient.from("isp_members").select("user_id,is_active").eq("isp_id", client.isp_id).eq("role", "admin");
+        const accounts = await Promise.all((admins || []).map(async (m: any) => {
+          const [{ data: profile }, { data: authUser }] = await Promise.all([
+            adminClient.from("profiles").select("display_name").eq("id", m.user_id).maybeSingle(),
+            adminClient.auth.admin.getUserById(m.user_id),
+          ]);
+          return { user_id: m.user_id, email: authUser?.user?.email || "", display_name: profile?.display_name || "", is_active: m.is_active };
+        }));
+        return { ...client, admins: accounts };
+      }));
+      return reply({ clients: result });
+    }
+
     if (action === "create_member") {
       const ispId = String(body.isp_id || "").trim();
       const role = String(body.role || "");
