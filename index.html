@@ -262,7 +262,7 @@ async function renderInventory(){
 function inventoryTable(data){return table(["Category","Item","SKU","Stock","Unit","Low Stock"],data.map(i=>`<tr><td>${esc(i.category||"Other")}</td><td>${esc(i.item_name)}</td><td>${esc(i.sku)}</td><td><b>${i.stock_qty}</b></td><td>${esc(i.unit)}</td><td>${i.stock_qty<=i.low_stock_alert?'<span class="pill bad">LOW</span>':"OK"}</td></tr>`).join(""));}
 async function renderField(){
  const allTickets=await rows("tickets");
- const jobs=allTickets.filter(t=>!["COMPLETED","CLOSED","VERIFIED"].includes(String(t.status||"").toUpperCase())&&(t.assigned_to_user_id===state.user.id||!t.assigned_to_user_id));
+ const jobs=allTickets.filter(t=>!["COMPLETED","CLOSED","VERIFIED"].includes(String(t.status||"").toUpperCase())&&(t.assigned_to_user_id===state.user.id||t.assigned_to===state.user.id||(!t.assigned_to_user_id&&!t.assigned_to)));
  const {data:inv,error:invError}=await db.rpc("field_material_catalog");if(invError)throw invError;
  const jobRows=jobs.map(t=>{
   let action="";
