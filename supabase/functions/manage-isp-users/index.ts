@@ -159,7 +159,7 @@ Deno.serve(async (req) => {
 
       const defaults: Record<string, string[]> = {
         intake: ["customers.view","customers.create","customers.update","tickets.view","tickets.create","tickets.update","inventory.view"],
-        field: ["tickets.view","tickets.update","inventory.view","inventory.consume"],
+        field: ["tickets.view","tickets.update"],
       };
       const grants = defaults[role].map(permission_key => ({ member_id: member.id, permission_key, is_allowed: true }));
       const { error: permErr } = await adminClient.from("staff_permissions").insert(grants);
