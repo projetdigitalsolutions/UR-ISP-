@@ -204,8 +204,8 @@ async function renderIntake(){
  '<div><label>Priority</label><select name="priority"><option>Normal</option><option>High</option><option>Urgent</option></select></div>'+
  '<div><label>New Address</label><input name="address" id="ticketAddress"></div>'+
  '<div><label>New Ward / Zone</label><input name="zone" id="ticketZone"></div>'+
- '<div><label>Old Ward / Zone (Relocation)</label><input name="old_zone" id="ticketOldZone"></div>'+
- '<div><label>Old Address (Relocation)</label><input name="old_address" id="ticketOldAddress"></div>'+
+ '<div id="oldLocationWrap" style="display:none"><div><label>Old Ward / Zone (Relocation)</label><input name="old_zone" id="ticketOldZone"></div>'+
+ '<div><label>Old Address (Relocation)</label><input name="old_address" id="ticketOldAddress"></div></div>'+
  '<div><label>Assign Field Staff</label><select name="assigned_to" id="assignField"><option value="">Unassigned</option></select></div>'+
  '<div style="grid-column:1/-1"><label>Complaint / Install Details / Note</label><textarea name="notes" rows="3"></textarea></div>'+
  '<div style="grid-column:1/-1"><button>Create Ticket</button></div></form></div>'+
@@ -219,8 +219,10 @@ async function renderIntake(){
 
  const lookup=$("customerLookup"),suggestions=$("customerSuggestions");
  const packageSelect=$("installPackage"),packageWrap=$("installPackageWrap"),typeSelect=$("ticketType");
+ const oldLocationWrap=$("oldLocationWrap"),oldZoneInput=$("ticketOldZone"),oldAddressInput=$("ticketOldAddress");
  const syncPackageField=()=>{const show=typeSelect.value==="INSTALL";packageWrap.style.display=show?"":"none";packageSelect.required=show;};
- typeSelect.addEventListener("change",syncPackageField);syncPackageField();
+ const syncRelocationFields=()=>{const show=typeSelect.value==="RELOCATION";oldLocationWrap.style.display=show?"":"none";oldZoneInput.required=show;oldAddressInput.required=show;};
+ typeSelect.addEventListener("change",()=>{syncPackageField();syncRelocationFields();});syncPackageField();syncRelocationFields();
  if(!internetPackages.length){packageSelect.disabled=true;packageSelect.innerHTML='<option value="">No active Internet Packages — contact ISP Admin</option>';}
  const chooseCustomer=c=>{
   $("ticketCustomerId").value=c.id;lookup.value=c.customer_code+" · "+c.full_name;
@@ -258,7 +260,14 @@ async function renderIntake(){
    const packageNote=selectedPackage?"Internet Package: "+selectedPackage.package_name+" ("+selectedPackage.speed_mbps+" Mbps), Monthly: "+money(selectedPackage.monthly_price)+", Installation: "+money(selectedPackage.installation_fee):null;
    const payload={customer_name:f.customer_name,phone:f.phone||null,issue_type:f.issue_type,priority:f.priority,address:f.address||null,zone:f.zone||null,old_zone:f.old_zone||null,old_address:f.old_address||null,notes:[packageNote,f.notes||null].filter(Boolean).join("\\n")||null,internet_package_id:selectedPackage?.id||null,customer_id:customerId,isp_id:state.member.isp_id,assigned_to:f.assigned_to||null,assigned_to_user_id:f.assigned_to||null,status:f.assigned_to?"ASSIGNED":"OPEN"};
    const {error}=await db.from("tickets").insert(payload);if(error)throw error;
-   msg("Ticket ဖန်တီးပြီးပါပြီ။","success");e.target.reset();
+   if(f.issue_type==="INSTALL"&&customerId){
+    const {error:syncError}=await db.rpc("sync_install_customer",{
+     p_customer_id:customerId,p_isp_id:state.member.isp_id,p_full_name:f.customer_name,
+     p_phone:f.phone||null,p_address:f.address||null,p_zone:f.zone||null,p_package_id:selectedPackage.id
+    });
+    if(syncError)throw syncError;
+   }
+   msg("Ticket ဖန်တီးပြီးပါပြီ။ Customer Database ကိုလည်း Update လုပ်ပြီးပါပြီ။","success");e.target.reset();
    const fresh=await rows("tickets");draw(fresh);
   }catch(err){msg(await readableError(err),"error");}
  };
