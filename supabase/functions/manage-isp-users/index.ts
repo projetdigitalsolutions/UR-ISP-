@@ -1,0 +1,178 @@
+import { createClient } from "npm:@supabase/supabase-js@2.120.1";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const reply = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return reply({ error: "Method not allowed" }, 405);
+
+  const url = Deno.env.get("SUPABASE_URL");
+  const anon = Deno.env.get("SUPABASE_ANON_KEY");
+  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !anon || !service) return reply({ error: "Server environment is not configured" }, 500);
+
+  const authHeader = req.headers.get("Authorization");
+  if (!authHeader) return reply({ error: "Missing authorization" }, 401);
+
+  const callerClient = createClient(url, anon, {
+    global: { headers: { Authorization: authHeader } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const adminClient = createClient(url, service, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  const { data: authData, error: authError } = await callerClient.auth.getUser();
+  if (authError || !authData.user) return reply({ error: "Invalid session" }, 401);
+  const caller = authData.user;
+
+  const { data: profile, error: profileError } = await adminClient
+    .from("profiles").select("platform_role").eq("id", caller.id).maybeSingle();
+  if (profileError) {
+    console.error("Owner role lookup failed:", profileError.message);
+    return reply({ error: "Could not verify your platform role", details: profileError.message }, 500);
+  }
+  if (!profile) {
+    console.error("No profile row for authenticated user:", caller.id);
+    return reply({ error: "Your user profile was not found. Please contact the platform owner." }, 403);
+  }
+  const isOwner = profile.platform_role === "owner";
+
+  let body: Record<string, unknown>;
+  try { body = await req.json(); } catch { return reply({ error: "Invalid JSON" }, 400); }
+  const action = body.action;
+
+  try {
+    if (action === "create_isp") {
+      if (!isOwner) return reply({ error: "Owner access required" }, 403);
+      const ispId = String(body.isp_id || "").trim();
+      const ispName = String(body.isp_name || "").trim();
+      const email = String(body.email || "").trim().toLowerCase();
+      const password = String(body.password || "");
+      const displayName = String(body.display_name || "").trim();
+      const planCode = String(body.plan_code || "STARTER").trim().toUpperCase();
+      if (!ispId || !ispName || !email || password.length < 8 || !displayName)
+        return reply({ error: "Required fields missing; password must be at least 8 characters" }, 400);
+
+      const { data: activePlans, error: planErr } = await adminClient.from("plans")
+        .select("id,plan_code,plan_name,is_active").eq("is_active", true);
+      if (planErr) {
+        console.error("Plan lookup failed:", planErr.message);
+        return reply({ error: "Could not load active plans", details: planErr.message }, 500);
+      }
+      const plan = (activePlans || []).find((p: { plan_code: string }) =>
+        String(p.plan_code || "").trim().toUpperCase() === planCode
+      );
+      if (!plan) {
+        console.error("Requested plan unavailable:", { requested: planCode, active: (activePlans || []).map((p: { plan_code: string }) => p.plan_code) });
+        return reply({ error: "Selected plan does not exist or is inactive", requested_plan: planCode, available_active_plans: (activePlans || []).map((p: { plan_code: string }) => p.plan_code) }, 400);
+      }
+
+      const caps: Record<string, number> = { STARTER: 4, GROWTH: 15, ENTERPRISE: 0, PRO: 0 };
+      const { error: clientErr } = await adminClient.from("clients").insert({
+        isp_id: ispId, isp_name: ispName, contact_phone: String(body.contact_phone || ""),
+        plan_assigned: planCode, max_users_plan: caps[planCode] ?? 4,
+      });
+      if (clientErr) return reply({ error: clientErr.message }, 400);
+
+      const { data: created, error: createErr } = await adminClient.auth.admin.createUser({
+        email, password, email_confirm: true, user_metadata: { display_name: displayName },
+      });
+      if (createErr || !created.user) {
+        await adminClient.from("clients").delete().eq("isp_id", ispId);
+        return reply({ error: createErr?.message || "Could not create Auth user" }, 400);
+      }
+
+      const uid = created.user.id;
+      const { error: profErr } = await adminClient.from("profiles").upsert({
+        id: uid, display_name: displayName, platform_role: "user",
+      });
+      const { error: memberErr } = await adminClient.from("isp_members").insert({
+        isp_id: ispId, user_id: uid, role: "admin", is_active: true,
+      });
+      const { error: subErr } = await adminClient.from("subscriptions").insert({
+        isp_id: ispId, plan_id: plan.id, status: "active", starts_at: new Date().toISOString(),
+      });
+      const { error: walletErr } = await adminClient.from("credit_wallets")
+        .upsert({ isp_id: ispId, balance: 0 }, { onConflict: "isp_id" });
+
+      if (profErr || memberErr || subErr || walletErr) {
+        await adminClient.auth.admin.deleteUser(uid);
+        await adminClient.from("clients").delete().eq("isp_id", ispId);
+        return reply({ error: profErr?.message || memberErr?.message || subErr?.message || walletErr?.message || "Account setup failed" }, 400);
+      }
+      return reply({ ok: true, isp_id: ispId, admin_user_id: uid });
+    }
+
+    if (action === "create_member") {
+      const ispId = String(body.isp_id || "").trim();
+      const role = String(body.role || "");
+      if (!["intake", "field"].includes(role))
+        return reply({ error: "Only Intake or Field roles can be created by ISP Admin" }, 400);
+
+      const { data: callerMember } = await adminClient.from("isp_members")
+        .select("id,isp_id,role,is_active").eq("user_id", caller.id).eq("isp_id", ispId).maybeSingle();
+      if (!isOwner && (!callerMember || callerMember.role !== "admin" || !callerMember.is_active))
+        return reply({ error: "ISP Admin access required" }, 403);
+
+      const { data: client } = await adminClient.from("clients")
+        .select("max_users_plan,plan_assigned").eq("isp_id", ispId).single();
+      if (!client) return reply({ error: "ISP not found" }, 404);
+
+      const { data: sub } = await adminClient.from("subscriptions").select("status")
+        .eq("isp_id", ispId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (!isOwner && sub?.status !== "active" && sub?.status !== "trialing")
+        return reply({ error: "Subscription is not active" }, 403);
+
+      const { count } = await adminClient.from("isp_members").select("*", { count: "exact", head: true })
+        .eq("isp_id", ispId).eq("is_active", true);
+      if (Number(client.max_users_plan) > 0 && Number(count || 0) >= Number(client.max_users_plan))
+        return reply({ error: "Plan user limit reached" }, 403);
+
+      const email = String(body.email || "").trim().toLowerCase();
+      const password = String(body.password || "");
+      const displayName = String(body.display_name || "").trim();
+      if (!email || password.length < 8 || !displayName)
+        return reply({ error: "Email, display name and password (8+ chars) are required" }, 400);
+
+      const { data: created, error: createErr } = await adminClient.auth.admin.createUser({
+        email, password, email_confirm: true, user_metadata: { display_name: displayName },
+      });
+      if (createErr || !created.user) return reply({ error: createErr?.message || "Could not create user" }, 400);
+
+      const uid = created.user.id;
+      const { error: profileErr } = await adminClient.from("profiles").upsert({
+        id: uid, display_name: displayName, platform_role: "user",
+      });
+      const { data: member, error: memberErr } = await adminClient.from("isp_members")
+        .insert({ isp_id: ispId, user_id: uid, role, is_active: true }).select("id").single();
+      if (profileErr || memberErr) {
+        await adminClient.auth.admin.deleteUser(uid);
+        return reply({ error: profileErr?.message || memberErr?.message }, 400);
+      }
+
+      const defaults: Record<string, string[]> = {
+        intake: ["customers.view","customers.create","customers.update","tickets.view","tickets.create","tickets.update","inventory.view"],
+        field: ["tickets.view","tickets.update","inventory.view","inventory.consume"],
+      };
+      const grants = defaults[role].map(permission_key => ({ member_id: member.id, permission_key, is_allowed: true }));
+      const { error: permErr } = await adminClient.from("staff_permissions").insert(grants);
+      if (permErr) {
+        await adminClient.auth.admin.deleteUser(uid);
+        return reply({ error: permErr.message }, 400);
+      }
+      return reply({ ok: true, user_id: uid, role });
+    }
+
+    return reply({ error: "Unsupported action" }, 400);
+  } catch (e) {
+    console.error("manage-isp-users failed:", e);
+    return reply({ error: e instanceof Error ? e.message : "Unexpected server error" }, 500);
+  }
+});
