@@ -101,6 +101,7 @@ tr:hover td{background:#f9fbfe}
   <section id="dashboard" class="section active"></section>
   <section id="customers" class="section"></section>
   <section id="tickets" class="section"></section>
+  <section id="completion" class="section"></section>
   <section id="intake" class="section"></section>
   <section id="field" class="section"></section>
   <section id="inventory" class="section"></section>
@@ -125,7 +126,7 @@ const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const $=id=>document.getElementById(id);
 const state={user:null,profile:null,member:null,client:null,plan:null,subscription:null,permissions:{},owner:false,customers:[],tickets:[],inventory:[],members:[]};
 const roleNames={owner:"Platform Owner",admin:"ISP Admin",intake:"Intake",field:"Field"};
-const navItems=[["dashboard","Dashboard",["owner","admin","intake","field"]],["owner","ISP & Subscription",["owner"]],["plans","Plans & Packages",["owner"]],["customers","Customers",["admin","intake"]],["tickets","All Tickets",["owner","admin","intake"]],["intake","Intake Desk",["admin","intake"]],["field","Field Jobs",["admin","field"]],["inventory","Inventory",["owner","admin","intake"]],["members","Users & Permissions",["admin"]],["finance","Finance Ledger",["admin"]],["reports","Credits & Reports",["admin"]]];
+const navItems=[["dashboard","Dashboard",["owner","admin","intake","field"]],["owner","ISP & Subscription",["owner"]],["plans","Plans & Packages",["owner"]],["customers","Customers",["admin","intake"]],["tickets","All Tickets",["owner","admin","intake"]],["completion","Completion Reports",["owner","admin"]],["intake","Intake Desk",["admin","intake"]],["field","Field Jobs",["admin","field"]],["inventory","Inventory",["owner","admin","intake"]],["members","Users & Permissions",["admin"]],["finance","Finance Ledger",["admin"]],["reports","Credits & Reports",["admin"]]];
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function msg(text,type=""){const el=$("globalMessage");el.textContent=text;el.className="notice "+type;}
 function clearMsg(){$("globalMessage").className="notice hidden";}
@@ -133,7 +134,7 @@ function money(v){return Number(v||0).toLocaleString()+" Ks";}
 function can(key){return state.owner||state.member?.role==="admin"||state.permissions[key]===true;}
 function activePlan(){if(state.owner)return true;const s=state.subscription;if(!s||!(s.status==="active"||s.status==="trialing"))return false;return !s.ends_at||new Date(s.ends_at).getTime()>Date.now();}
 async function readableError(err){let message=err?.message||String(err||"Unknown error");try{if(err?.context?.json){const body=await err.context.json();message=body?.error||body?.message||body?.details||message;}}catch{}return message;}
-function showPage(id){document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));$(id)?.classList.add("active");document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("active",x.dataset.page===id));$("pageTitle").textContent=({dashboard:"Dashboard",owner:"ISP & Subscription",plans:"Plans & Packages",customers:"Customer Database",tickets:"Ticket Management",intake:"Intake Desk",field:"Field Jobs",inventory:"Inventory",members:"Users & Permissions",finance:"Finance Ledger",reports:"Credits & Reports"})[id]||id;}
+function showPage(id){document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));$(id)?.classList.add("active");document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("active",x.dataset.page===id));$("pageTitle").textContent=({dashboard:"Dashboard",owner:"ISP & Subscription",plans:"Plans & Packages",customers:"Customer Database",tickets:"Ticket Management",completion:"Completion Reports",intake:"Intake Desk",field:"Field Jobs",inventory:"Inventory",members:"Users & Permissions",finance:"Finance Ledger",reports:"Credits & Reports"})[id]||id;}
 function addNav(){const role=state.owner?"owner":state.member?.role||"field";const permissionFor={customers:"customers.view",tickets:"tickets.view",intake:"tickets.create",field:"tickets.update",inventory:"inventory.view",members:null,finance:"finance.view",reports:"reports.view"};$("nav").innerHTML=navItems.filter(x=>x[2].includes(role)).filter(x=>state.owner||role==="admin"||!permissionFor[x[0]]||state.permissions[permissionFor[x[0]]]===true).map(x=>`<button data-page="${x[0]}">${x[1]}</button>`).join("");$("nav").querySelectorAll("button").forEach(b=>b.onclick=()=>{showPage(b.dataset.page);renderPage(b.dataset.page).catch(e=>msg(e.message||String(e),"error"))});}
 async function loadSession(){
  const {data:{session}}=await db.auth.getSession();if(!session){$("loginView").classList.remove("hidden");$("appView").classList.add("hidden");return;}
@@ -188,22 +189,70 @@ async function renderTickets(){
 function ticketTable(data){return table(["Customer","Phone","Type","Status","Assigned","Created"],data.map(t=>`<tr><td>${esc(t.customer_name)}</td><td>${esc(t.phone)}</td><td>${esc(t.issue_type)}</td><td><span class="pill">${esc(t.status)}</span></td><td>${esc(t.assigned_to)}</td><td>${new Date(t.created_at).toLocaleString()}</td></tr>`).join(""));}
 async function renderIntake(){
  const customers=await rows("customers");
- $("intake").innerHTML=`<div class="card"><h3>Intake Desk · Complaint / Install / Relocation</h3><form id="ticketForm" class="formgrid">
- <div style="position:relative"><label>Find Existing Customer (ID / Name / Phone / MAC)</label><input id="customerLookup" autocomplete="off" placeholder="Customer ID, name, phone or MAC ရိုက်ရှာပါ"><div id="customerSuggestions" class="card hidden" style="position:absolute;z-index:20;top:100%;left:0;right:0;max-height:260px;overflow:auto;padding:8px;margin:4px 0"></div><div class="small muted">ရှိပြီးသား Customer ကိုရွေးပါ။ မတွေ့ပါက အောက်တွင် အချက်အလက်ဖြည့်ပြီး Ticket တင်နိုင်ပါတယ်။</div></div>
- <input type="hidden" name="customer_id" id="ticketCustomerId"><div><label>Customer Name</label><input name="customer_name" id="ticketCustomerName" required></div><div><label>Phone</label><input name="phone" id="ticketPhone"></div><div><label>Issue Type</label><select name="issue_type"><option>COMPLAIN</option><option>INSTALL</option><option>RELOCATION</option></select></div><div><label>Address</label><input name="address" id="ticketAddress"></div><div><label>Ward / Zone</label><input name="zone"></div><div><label>Assign Field Staff</label><select name="assigned_to" id="assignField"><option value="">Unassigned</option></select></div><div style="grid-column:1/-1"><label>Complaint / Install Notes</label><textarea name="notes" rows="3"></textarea></div><div style="grid-column:1/-1"><button>Create Ticket</button></div></form></div>
- <div class="card"><h3>Customer History / Open Tickets</h3><div class="toolbar"><input id="intakeSearch" placeholder="Search customer complaint history"></div><div id="intakeTable"></div></div>`;
- const {data:staff}=await db.from("isp_members").select("id,user_id,role").eq("isp_id",state.member.isp_id).eq("is_active",true).eq("role","field");
- $("assignField").innerHTML+=(staff||[]).map(s=>`<option value="${s.user_id}">${s.user_id.slice(0,8)}</option>`).join("");
+ $("intake").innerHTML=
+ '<div class="card"><h3>Intake Desk · Complaint / Install / Relocation</h3><form id="ticketForm" class="formgrid">'+
+ '<div style="position:relative;grid-column:1/-1"><label>Find Existing Customer (ID / Name / Phone / MAC)</label><input id="customerLookup" autocomplete="off" placeholder="Customer ID, name, phone or MAC ရိုက်ရှာပါ"><div id="customerSuggestions" class="card hidden" style="position:absolute;z-index:20;top:100%;left:0;right:0;max-height:260px;overflow:auto;padding:8px;margin:4px 0"></div><div class="small muted">Customer ရှိပြီးသားဆို ရှာပြီးရွေးပါ။ Install အတွက် Customer အသစ်လည်း ဖန်တီးနိုင်ပါတယ်။</div></div>'+
+ '<input type="hidden" name="customer_id" id="ticketCustomerId">'+
+ '<div><label>Customer Name</label><input name="customer_name" id="ticketCustomerName" required></div>'+
+ '<div><label>Phone</label><input name="phone" id="ticketPhone"></div>'+
+ '<div><label>Ticket Type</label><select name="issue_type" id="ticketType"><option value="INSTALL">Install</option><option value="COMPLAIN">Complain</option><option value="RELOCATION">Relocation</option></select></div>'+
+ '<div><label>Priority</label><select name="priority"><option>Normal</option><option>High</option><option>Urgent</option></select></div>'+
+ '<div><label>New Address</label><input name="address" id="ticketAddress"></div>'+
+ '<div><label>New Ward / Zone</label><input name="zone" id="ticketZone"></div>'+
+ '<div><label>Old Ward / Zone (Relocation)</label><input name="old_zone" id="ticketOldZone"></div>'+
+ '<div><label>Old Address (Relocation)</label><input name="old_address" id="ticketOldAddress"></div>'+
+ '<div><label>Assign Field Staff</label><select name="assigned_to" id="assignField"><option value="">Unassigned</option></select></div>'+
+ '<div style="grid-column:1/-1"><label>Complaint / Install Details / Note</label><textarea name="notes" rows="3"></textarea></div>'+
+ '<div style="grid-column:1/-1"><button>Create Ticket</button></div></form></div>'+
+ '<div class="card"><h3>Customer History / Tickets</h3><div class="toolbar"><input id="intakeSearch" placeholder="Search customer complaint history"></div><div id="intakeTable"></div></div>';
+
+ const {data:staff,error:staffError}=await db.from("isp_members").select("id,user_id,role").eq("isp_id",state.member.isp_id).eq("is_active",true).eq("role","field");
+ if(staffError)throw staffError;
+ const profiles=staff?.length?await db.from("profiles").select("id,display_name").in("id",staff.map(x=>x.user_id)):{data:[]};
+ const names=Object.fromEntries((profiles.data||[]).map(x=>[x.id,x.display_name]));
+ $("assignField").innerHTML+=$( "assignField").innerHTML;
+ $("assignField").innerHTML='<option value="">Unassigned</option>'+(staff||[]).map(x=>'<option value="'+esc(x.user_id)+'">'+esc(names[x.user_id]||x.user_id.slice(0,8))+'</option>').join("");
+
  const lookup=$("customerLookup"),suggestions=$("customerSuggestions");
- const chooseCustomer=c=>{$("ticketCustomerId").value=c.id;lookup.value=c.customer_code+" · "+c.full_name;$("ticketCustomerName").value=c.full_name||"";$("ticketPhone").value=c.phone||"";$("ticketAddress").value=c.address||"";const zone=document.querySelector('#ticketForm [name="zone"]');if(zone)zone.value=c.zone||"";suggestions.classList.add("hidden");};
- lookup.oninput=()=>{const q=lookup.value.trim().toLowerCase();$("ticketCustomerId").value="";if(!q){suggestions.classList.add("hidden");suggestions.innerHTML="";return;}const matches=customers.filter(c=>[c.customer_code,c.full_name,c.phone,c.mac_address,c.address,c.zone].some(v=>String(v||"").toLowerCase().includes(q))).slice(0,12);suggestions.innerHTML=matches.length?matches.map(c=>`<button type="button" class="secondary customer-pick" data-id="${esc(c.id)}" style="display:block;width:100%;text-align:left;margin:3px 0">${esc(c.customer_code)} · ${esc(c.full_name)} · ${esc(c.phone||"")}</button>`).join(""):'<div class="small muted" style="padding:8px">မတွေ့ပါ။ Customer အသစ်အဖြစ် ဆက်ဖြည့်နိုင်ပါတယ်။</div>';suggestions.classList.remove("hidden");};
+ const chooseCustomer=c=>{
+  $("ticketCustomerId").value=c.id;lookup.value=c.customer_code+" · "+c.full_name;
+  $("ticketCustomerName").value=c.full_name||"";$("ticketPhone").value=c.phone||"";
+  $("ticketAddress").value=c.address||"";$("ticketZone").value=c.zone||"";
+  $("ticketOldAddress").value=c.address||"";$("ticketOldZone").value=c.zone||"";
+  suggestions.classList.add("hidden");
+ };
+ lookup.oninput=()=>{
+  const q=lookup.value.trim().toLowerCase();$("ticketCustomerId").value="";
+  if(!q){suggestions.classList.add("hidden");suggestions.innerHTML="";return;}
+  const matches=customers.filter(c=>[c.customer_code,c.full_name,c.phone,c.mac_address,c.address,c.zone].some(v=>String(v||"").toLowerCase().includes(q))).slice(0,12);
+  suggestions.innerHTML=matches.length?matches.map(c=>'<button type="button" class="secondary customer-pick" data-id="'+esc(c.id)+'" style="display:block;width:100%;text-align:left;margin:3px 0">'+esc(c.customer_code)+' · '+esc(c.full_name)+' · '+esc(c.phone||"")+'</button>').join(""):'<div class="small muted" style="padding:8px">မတွေ့ပါ။ Install အတွက် Customer အသစ်အဖြစ် ဆက်ဖြည့်နိုင်ပါတယ်။</div>';
+  suggestions.classList.remove("hidden");
+ };
  suggestions.onclick=e=>{const b=e.target.closest(".customer-pick");if(!b)return;const c=customers.find(x=>x.id===b.dataset.id);if(c)chooseCustomer(c);};
- lookup.onchange=()=>{const q=lookup.value.trim().toLowerCase();const c=customers.find(x=>[x.customer_code,x.full_name,x.phone,x.mac_address].some(v=>String(v||"").toLowerCase()===q));if(c)chooseCustomer(c);};
- const t=await rows("tickets");const render=arr=>$("intakeTable").innerHTML=ticketTable(arr);render(t);
- $("intakeSearch").oninput=e=>render(t.filter(x=>JSON.stringify(x).toLowerCase().includes(e.target.value.toLowerCase())));
- $("ticketForm").onsubmit=async e=>{e.preventDefault();try{const f=Object.fromEntries(new FormData(e.target));let customerId=f.customer_id||null;delete f.customer_id;if(!customerId){const code=`NEW-${Date.now()}`;const {data:newCustomer,error:customerError}=await db.from("customers").insert({isp_id:state.member.isp_id,customer_code:code,full_name:f.customer_name,phone:f.phone||null,address:f.address||null,zone:f.zone||null,status:"ACTIVE"}).select("id").single();if(customerError)throw customerError;customerId=newCustomer.id;}const payload={...f,customer_id:customerId,isp_id:state.member.isp_id,status:f.assigned_to?"ASSIGNED":"OPEN"};const {error}=await db.from("tickets").insert(payload);if(error)throw error;msg("Ticket ဖွင့်ပြီး Customer Data ကိုပါ သိမ်းပြီးပါပြီ","success");e.target.reset();const fresh=await rows("tickets");render(fresh);}catch(err){msg(await readableError(err),"error");}};
+ const ticketRows=await rows("tickets");
+ const draw=arr=>$("intakeTable").innerHTML=ticketTable(arr);
+ draw(ticketRows);
+ $("intakeSearch").oninput=e=>draw(ticketRows.filter(x=>JSON.stringify(x).toLowerCase().includes(e.target.value.toLowerCase())));
+ $("ticketForm").onsubmit=async e=>{
+  e.preventDefault();
+  try{
+   const f=Object.fromEntries(new FormData(e.target));let customerId=f.customer_id||null;
+   if(["COMPLAIN","RELOCATION"].includes(f.issue_type)&&!customerId)throw new Error("Complain / Relocation အတွက် ရှိပြီးသား Customer ကို ရှာရွေးပါ။");
+   if(f.issue_type==="RELOCATION"&&(!f.old_zone||!f.old_address))throw new Error("Relocation အတွက် Customer ၏ မူလ Ward နှင့် Address လိုအပ်ပါသည်။");
+   if(!customerId){
+    const code="NEW-"+Date.now();
+    const {data:newCustomer,error:customerError}=await db.from("customers").insert({isp_id:state.member.isp_id,customer_code:code,full_name:f.customer_name,phone:f.phone||null,address:f.address||null,zone:f.zone||null,status:"ACTIVE"}).select("id").single();
+    if(customerError)throw customerError;customerId=newCustomer.id;
+   }
+   const payload={customer_name:f.customer_name,phone:f.phone||null,issue_type:f.issue_type,priority:f.priority,address:f.address||null,zone:f.zone||null,old_zone:f.old_zone||null,old_address:f.old_address||null,notes:f.notes||null,customer_id:customerId,isp_id:state.member.isp_id,assigned_to:f.assigned_to||null,assigned_to_user_id:f.assigned_to||null,status:f.assigned_to?"ASSIGNED":"OPEN"};
+   const {error}=await db.from("tickets").insert(payload);if(error)throw error;
+   msg("Ticket ဖန်တီးပြီးပါပြီ။","success");e.target.reset();
+   const fresh=await rows("tickets");draw(fresh);
+  }catch(err){msg(await readableError(err),"error");}
+ };
 }
-async function renderInventory(){
+
+async function renderInventory(){async function renderInventory(){
  const data=await rows("inventory");state.inventory=data;
  $("inventory").innerHTML=`<div class="card"><h3>Inventory Stock</h3><div class="toolbar"><input id="invSearch" placeholder="Search item"><button class="secondary" id="invExport">Export Excel</button></div><div id="invTable">${inventoryTable(data)}</div></div>
  ${(!state.owner&&can("inventory.manage"))?`<div class="card"><h3>Add / Update Stock Item</h3><form id="invForm" class="formgrid"><div><label>Category</label><select name="category"><option>ONU</option><option>Fiber Cable</option><option>Patchcord</option><option>Adapter</option><option>Other</option></select></div><div><label>Item Name</label><input name="item_name" required></div><div><label>SKU</label><input name="sku"></div><div><label>Quantity</label><input name="stock_qty" type="number" min="0" value="0" required></div><div><label>Unit</label><input name="unit" value="pcs"></div><div><label>Low Stock Alert</label><input name="low_stock_alert" type="number" min="0" value="10"></div><div><button>Save Item</button></div></form></div>`:""}`;
@@ -213,17 +262,98 @@ async function renderInventory(){
 }
 function inventoryTable(data){return table(["Category","Item","SKU","Stock","Unit","Low Stock"],data.map(i=>`<tr><td>${esc(i.category||"Other")}</td><td>${esc(i.item_name)}</td><td>${esc(i.sku)}</td><td><b>${i.stock_qty}</b></td><td>${esc(i.unit)}</td><td>${i.stock_qty<=i.low_stock_alert?'<span class="pill bad">LOW</span>':"OK"}</td></tr>`).join(""));}
 async function renderField(){
- const tickets=await rows("tickets");const open=tickets.filter(t=>!["COMPLETED","CLOSED"].includes(t.status));
- const jobs=open.filter(t=>t.assigned_to===state.user.id||!t.assigned_to);
+ const allTickets=await rows("tickets");
+ const jobs=allTickets.filter(t=>!["COMPLETED","CLOSED","VERIFIED"].includes(String(t.status||"").toUpperCase())&&(t.assigned_to_user_id===state.user.id||!t.assigned_to_user_id));
  const {data:inv,error:invError}=await db.rpc("field_material_catalog");if(invError)throw invError;
- $("field").innerHTML=`<div class="card"><h3>Assigned Field Jobs</h3><div class="small muted">သင့်ထံ Assign လုပ်ထားသော Ticket နှင့် မည်သူ့ကိုမျှ Assign မလုပ်ရသေးသော Ticket များကို ပြထားပါသည်။ Inventory စာရင်းနှင့် လက်ကျန်ကို မပြသပါ။</div>${table(["Customer","Type","Address","Status","Report"],jobs.map(t=>`<tr><td>${esc(t.customer_name)}</td><td>${esc(t.issue_type)}</td><td>${esc(t.address)}</td><td>${esc(t.status)}</td><td><button onclick="window.openReport('${t.id}')">Submit Report</button></td></tr>`).join(""))}</div>
- <div id="fieldReportCard" class="card hidden"></div>`;
- window.openReport=(id)=>{const t=open.find(x=>x.id===id);if(!t)return;const box=$("fieldReportCard");box.classList.remove("hidden");box.innerHTML=`<h3>Field Report · ${esc(t.customer_name)}</h3><form id="fieldReportForm"><label>Work Result</label><textarea name="report_text" required rows="3"></textarea><label>Used Materials</label><div id="materials"></div><button type="button" class="secondary" id="addMaterial">+ Add Material</button><div style="margin-top:12px"><label>Ticket Status</label><select name="ticket_status"><option>COMPLETED</option><option>IN_PROGRESS</option><option>OPEN</option></select></div><button style="margin-top:14px">Submit Field Report & Deduct Stock</button></form>`;
- const add=()=>{const d=document.createElement("div");d.className="formgrid material-row";d.innerHTML=`<div><label>Item</label><select class="mat-id">${inv.map(i=>`<option value="${i.id}">${esc(i.item_name)}</option>`).join("")}</select></div><div><label>Qty Used</label><input class="mat-qty" type="number" min="1" value="1"></div>`;$("materials").appendChild(d);};add();$("addMaterial").onclick=add;
- $("fieldReportForm").onsubmit=async e=>{e.preventDefault();try{const materials=[...document.querySelectorAll(".material-row")].map(r=>({inventory_id:r.querySelector(".mat-id").value,qty:Number(r.querySelector(".mat-qty").value)})).filter(x=>x.inventory_id&&x.qty>0);const f=Object.fromEntries(new FormData(e.target));const {error}=await db.rpc("submit_field_report",{p_ticket_id:id,p_report_text:f.report_text,p_materials:materials,p_status:f.ticket_status});if(error)throw error;msg("Field Report တင်ပြီး Stock အလိုအလျောက်နှုတ်ပြီးပါပြီ","success");await renderField();}catch(err){msg(await readableError(err),"error");}};
+ const jobRows=jobs.map(t=>{
+  let action="";
+  if(["OPEN","ASSIGNED","REWORK"].includes(String(t.status||"").toUpperCase()))action='<button onclick="window.updateFieldStatus(\''+t.id+'\',\'ACKNOWLEDGED\')">Acknowledge</button>';
+  else if(t.status==="ACKNOWLEDGED")action='<button onclick="window.updateFieldStatus(\''+t.id+'\',\'IN_PROGRESS\')">Start Work</button>';
+  else if(t.status==="IN_PROGRESS")action='<button onclick="window.openReport(\''+t.id+'\')">Submit Report</button>';
+  return '<tr><td>'+esc(t.customer_name)+'</td><td>'+esc(t.issue_type)+'</td><td>'+esc(t.priority||"Normal")+'</td><td>'+esc(t.zone||"")+'<br>'+esc(t.address||"")+'</td><td><span class="pill">'+esc(t.status)+'</span></td><td>'+action+'</td></tr>';
+ }).join("");
+ $("field").innerHTML='<div class="card"><h3>Field Jobs</h3><div class="small muted">သင့်ထံ Assign လုပ်ထားသော Job နှင့် မည်သူ့ကိုမျှ Assign မလုပ်ရသေးသော Job များသာ ပြထားပါသည်။ Inventory လက်ကျန်ကို မပြသပါ။</div>'+table(["Customer","Type","Priority","Location","Status","Action"],jobRows)+'</div><div id="fieldReportCard" class="card hidden"></div>';
+
+ window.updateFieldStatus=async(id,status)=>{
+  try{const {error}=await db.rpc("update_ticket_work_status",{p_ticket_id:id,p_status:status});if(error)throw error;msg(status==="ACKNOWLEDGED"?"Job ကို လက်ခံပြီးပါပြီ။":"လုပ်ငန်းစတင်ပြီးပါပြီ။","success");await renderField();}
+  catch(err){msg(await readableError(err),"error");}
+ };
+ window.openReport=id=>{
+  const t=jobs.find(x=>x.id===id);if(!t||t.status!=="IN_PROGRESS")return;
+  const isInstall=String(t.issue_type||"").toUpperCase().includes("INSTALL")||String(t.issue_type||"").toUpperCase().includes("RELOCATION");
+  const box=$("fieldReportCard");box.classList.remove("hidden");
+  box.innerHTML='<h3>Completion Report · '+esc(t.customer_name)+'</h3><p class="small muted">Ticket: '+esc(t.id)+' · '+esc(t.issue_type)+'</p>'+
+   '<form id="fieldReportForm" class="formgrid">'+
+   '<div><label>ONT MAC / Serial'+(isInstall?' *':'')+'</label><input name="ont_sn_mac" '+(isInstall?'required':'')+'></div>'+
+   '<div><label>Splitter Port</label><input name="splitter_port"></div>'+
+   '<div><label>Rx Optical Power (dBm) *</label><input name="rx_power_dbm" type="number" step="0.01" min="-27" max="-8" required></div>'+
+   '<div><label>Drop Cable (Meter)'+(isInstall?' *':'')+'</label><input name="drop_cable_m" type="number" step="0.1" min="0" '+(isInstall?'required':'')+'></div>'+
+   '<div><label>Fast Connector Qty</label><input name="fast_conn_qty" type="number" min="0" step="1" value="0"></div>'+
+   '<div><label>Install User ID'+(isInstall?' *':'')+'</label><input name="install_user_id" '+(isInstall?'required':'')+'></div>'+
+   '<div><label>WAN Access'+(isInstall?' *':'')+'</label><select name="wan_access"><option value="">Select</option><option>On</option><option>Off</option></select></div>'+
+   '<div><label>Root Cause / Repair Cause</label><input name="root_cause" '+(!isInstall?'required':'')+'></div>'+
+   '<div style="grid-column:1/-1"><label>Work Result / Remarks *</label><textarea name="report_text" rows="3" required></textarea></div>'+
+   '<div style="grid-column:1/-1"><label>Photo Proof (JPG / PNG / WEBP, max 8MB)</label><input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></div>'+
+   '<div style="grid-column:1/-1"><h4>Used Materials</h4><div id="materials"></div><button type="button" class="secondary" id="addMaterial">+ Add Material</button></div>'+
+   '<div style="grid-column:1/-1"><button>Submit Completion Report</button></div></form>';
+  const addMaterial=()=>{
+   if(!inv?.length){msg("Inventory material မရှိသေးပါ။ Admin ထံ ဆက်သွယ်ပါ။","error");return;}
+   const d=document.createElement("div");d.className="formgrid material-row";
+   d.innerHTML='<div><label>Material</label><select class="mat-id">'+inv.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.item_name)+'</option>').join("")+'</select></div><div><label>Qty Used</label><input class="mat-qty" type="number" min="1" step="1" value="1"></div>';
+   $("materials").appendChild(d);
+  };
+  $("addMaterial").onclick=addMaterial;
+  $("fieldReportForm").onsubmit=async e=>{
+   e.preventDefault();
+   try{
+    const f=Object.fromEntries(new FormData(e.target));
+    const materialRows=[...document.querySelectorAll("#materials .material-row")];
+    const materials=materialRows.map(r=>({inventory_id:r.querySelector(".mat-id").value,qty:Number(r.querySelector(".mat-qty").value)}));
+    if(["COMPLAIN","RELOCATION"].includes(String(t.issue_type).toUpperCase())&&!materials.length)throw new Error("Complain / Relocation အတွက် အသုံးပြုပစ္စည်း သို့မဟုတ် Material row ထည့်ပါ။");
+    let photoPath="";
+    const photo=e.target.elements.photo.files[0];
+    if(photo){
+     if(!["image/jpeg","image/png","image/webp"].includes(photo.type))throw new Error("JPG, PNG သို့မဟုတ် WEBP ပုံကိုသာ Upload လုပ်နိုင်ပါသည်။");
+     if(photo.size>8*1024*1024)throw new Error("Photo သည် 8MB ထက်မကြီးရပါ။");
+     const safeName=photo.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+     photoPath=state.member.isp_id+"/"+id+"/"+Date.now()+"_"+safeName;
+     const {error:uploadError}=await db.storage.from("report-photos").upload(photoPath,photo,{upsert:false,contentType:photo.type});
+     if(uploadError)throw uploadError;
+    }
+    const report={report_text:f.report_text,ont_sn_mac:f.ont_sn_mac||"",splitter_port:f.splitter_port||"",rx_power_dbm:f.rx_power_dbm,drop_cable_m:f.drop_cable_m||"",fast_conn_qty:f.fast_conn_qty||0,install_user_id:f.install_user_id||"",wan_access:f.wan_access||"",root_cause:f.root_cause||"",remarks:f.report_text,photo_url:photoPath};
+    const {error}=await db.rpc("submit_technical_completion_report",{p_ticket_id:id,p_report:report,p_materials:materials});
+    if(error){if(photoPath)await db.storage.from("report-photos").remove([photoPath]);throw error;}
+    msg("Completion Report တင်ပြီးပါပြီ။ Admin Verification စောင့်ဆိုင်းနေပါသည်။","success");await renderField();
+   }catch(err){msg(await readableError(err),"error");}
+  };
  };
 }
-async function renderMembers(){
+
+async function renderCompletionReports(){
+ const [reports,tickets]=await Promise.all([rows("ticket_reports"),rows("tickets")]);
+ const ticketMap=Object.fromEntries(tickets.map(t=>[t.id,t]));
+ const rowsHtml=await Promise.all(reports.map(async r=>{
+  const t=ticketMap[r.ticket_id]||{};
+  let photo="";
+  if(r.photo_url){
+   try{const {data}=await db.storage.from("report-photos").createSignedUrl(r.photo_url,3600);if(data?.signedUrl)photo='<a href="'+esc(data.signedUrl)+'" target="_blank" rel="noopener">View Photo</a>';}
+   catch(e){photo="Photo unavailable";}
+  }
+  const detail='<details><summary>View technical details</summary><div class="small" style="line-height:1.9;padding:8px 0">'+
+   'MAC / Serial: '+esc(r.ont_sn_mac||"-")+'<br>Splitter Port: '+esc(r.splitter_port||"-")+'<br>Rx Power: '+esc(r.rx_power_dbm??"-")+' dBm<br>Drop Cable: '+esc(r.drop_cable_m??"-")+' m<br>Fast Connector: '+esc(r.fast_conn_qty??0)+'<br>Install User ID: '+esc(r.install_user_id||"-")+'<br>WAN Access: '+esc(r.wan_access||"-")+'<br>Root Cause: '+esc(r.root_cause||"-")+'<br>Remarks: '+esc(r.remarks||r.report_text||"-")+'<br>Photo: '+photo+'</div></details>';
+  const action=r.admin_verify==="Pending"?'<div class="actions"><button onclick="window.reviewCompletionReport(\''+r.id+'\',\'Approved\')">Approve</button><button class="danger" onclick="window.reviewCompletionReport(\''+r.id+'\',\'Rework\')">Send Rework</button></div>':"";
+  return '<tr><td>'+esc(t.customer_name||r.ticket_id)+'</td><td>'+esc(t.issue_type||"-")+'</td><td>'+esc(t.priority||"Normal")+'</td><td>'+esc(r.submitted_by.slice(0,8))+'</td><td>'+esc(r.admin_verify||"Pending")+'</td><td>'+new Date(r.created_at).toLocaleString()+'</td><td>'+detail+action+'</td></tr>';
+ }));
+ $("completion").innerHTML='<div class="card"><h3>Completion Reports · Admin Verification</h3><div class="small muted">Pending Report ကို စစ်ဆေးပြီး Approve သို့မဟုတ် Rework ပြန်ပို့နိုင်ပါသည်။</div>'+table(["Customer","Type","Priority","Submitted By","Decision","Submitted At","Review"],rowsHtml.join(""))+'</div>';
+ window.reviewCompletionReport=async(id,decision)=>{
+  const label=decision==="Approved"?"Approve":"Rework ပြန်ပို့";
+  if(!confirm("ဤ Report ကို "+label+" လုပ်မည်လား?"))return;
+  try{const {error}=await db.rpc("verify_completion_report",{p_report_id:id,p_decision:decision});if(error)throw error;msg(decision==="Approved"?"Report ကို Approve လုပ်ပြီး Ticket Verified ဖြစ်ပါပြီ။":"Report ကို Rework ပြန်ပို့ပြီးပါပြီ။","success");await renderCompletionReports();}
+  catch(err){msg(await readableError(err),"error");}
+ };
+}
+
+async function renderMembers(){async function renderMembers(){
  const data=await rows("isp_members");state.members=data;
  const cap=Number(state.client?.max_users_plan||4);
  $("members").innerHTML=`<div class="card"><h3>ISP Users · ${data.length}/${cap===0?"Unlimited":cap}</h3><form id="memberForm" class="formgrid"><div><label>Display Name</label><input name="display_name" required></div><div><label>Email</label><input name="email" type="email" required></div><div><label>Temporary Password</label><input name="password" type="password" minlength="8" required></div><div><label>Role</label><select name="role"><option value="intake">Intake</option><option value="field">Field</option></select></div><div><button ${cap>0&&data.length>=cap?"disabled":""}>Create User</button></div></form><p class="small muted">ISP Admin သည် Plan ရဲ့ User Limit အတွင်း Intake / Field အကောင့်များ ဖန်တီးနိုင်သည်။</p></div>
@@ -258,7 +388,7 @@ async function renderReports(){
  $("creditPayment").onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.amount=Number(f.amount);const {error}=await db.from("report_payments").insert({...f,isp_id:state.member.isp_id,currency:"MMK",status:"pending",created_by:state.user.id});if(error)throw error;msg("Payment ကို Owner ထံ ပေးပို့ပြီးပါပြီ","success");await renderReports();};
 }
 
-async function renderPage(id){clearMsg();try{if(!state.owner&&!activePlan()&&!["dashboard","inventory"].includes(id))throw new Error("Subscription ပိတ်ထားသဖြင့် ဒီ Feature ကို အသုံးမပြုနိုင်ပါ။");if(id==="dashboard")await renderDashboard();if(id==="customers")await renderCustomers();if(id==="tickets")await renderTickets();if(id==="intake")await renderIntake();if(id==="field")await renderField();if(id==="inventory")await renderInventory();if(id==="members")await renderMembers();if(id==="owner")await renderOwner();if(id==="plans")await renderPlans();if(id==="finance")await renderFinance();if(id==="reports")await renderReports();}catch(e){msg(e.message||String(e),"error");}}
+async function renderPage(id){clearMsg();try{if(!state.owner&&!activePlan()&&!["dashboard","inventory"].includes(id))throw new Error("Subscription ပိတ်ထားသဖြင့် ဒီ Feature ကို အသုံးမပြုနိုင်ပါ။");if(id==="dashboard")await renderDashboard();if(id==="customers")await renderCustomers();if(id==="tickets")await renderTickets();if(id==="completion")await renderCompletionReports();if(id==="intake")await renderIntake();if(id==="field")await renderField();if(id==="inventory")await renderInventory();if(id==="members")await renderMembers();if(id==="owner")await renderOwner();if(id==="plans")await renderPlans();if(id==="finance")await renderFinance();if(id==="reports")await renderReports();}catch(e){msg(e.message||String(e),"error");}}
 window.go=id=>{showPage(id);renderPage(id).catch(e=>msg(e.message,"error"));};
 $("loginForm").onsubmit=async e=>{e.preventDefault();$("loginMessage").classList.add("hidden");const {error}=await db.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error){$("loginMessage").textContent=error.message;$("loginMessage").className="notice error";return;}try{await loadSession();}catch(err){$("loginMessage").textContent="Login အောင်မြင်ပါတယ်၊ ဒါပေမယ့် Portal ဖွင့်ရာမှာ ပြဿနာရှိနေပါတယ်: "+(err.message||String(err));$("loginMessage").className="notice error";$("loginView").classList.remove("hidden");$("appView").classList.add("hidden");}};
 $("logoutBtn").onclick=async()=>{await db.auth.signOut();location.reload();};
