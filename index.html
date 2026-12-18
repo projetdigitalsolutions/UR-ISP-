@@ -251,7 +251,7 @@ async function renderIntake(){
  };
 }
 
-async function renderInventory(){async function renderInventory(){
+async function renderInventory(){
  const data=await rows("inventory");state.inventory=data;
  $("inventory").innerHTML=`<div class="card"><h3>Inventory Stock</h3><div class="toolbar"><input id="invSearch" placeholder="Search item"><button class="secondary" id="invExport">Export Excel</button></div><div id="invTable">${inventoryTable(data)}</div></div>
  ${(!state.owner&&can("inventory.manage"))?`<div class="card"><h3>Add / Update Stock Item</h3><form id="invForm" class="formgrid"><div><label>Category</label><select name="category"><option>ONU</option><option>Fiber Cable</option><option>Patchcord</option><option>Adapter</option><option>Other</option></select></div><div><label>Item Name</label><input name="item_name" required></div><div><label>SKU</label><input name="sku"></div><div><label>Quantity</label><input name="stock_qty" type="number" min="0" value="0" required></div><div><label>Unit</label><input name="unit" value="pcs"></div><div><label>Low Stock Alert</label><input name="low_stock_alert" type="number" min="0" value="10"></div><div><button>Save Item</button></div></form></div>`:""}`;
