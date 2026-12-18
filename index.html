@@ -307,8 +307,8 @@ async function renderField(){
    try{
     const f=Object.fromEntries(new FormData(e.target));
     const materialRows=[...document.querySelectorAll("#materials .material-row")];
-    const materials=materialRows.map(r=>({inventory_id:r.querySelector(".mat-id").value,qty:Number(r.querySelector(".mat-qty").value)}));
     const noMaterials=e.target.elements.no_materials.checked;
+    const materials=noMaterials?[]:materialRows.map(r=>({inventory_id:r.querySelector(".mat-id").value,qty:Number(r.querySelector(".mat-qty").value)}));
     if(["COMPLAIN","RELOCATION"].includes(String(t.issue_type).toUpperCase())&&!noMaterials&&!materials.length)throw new Error("Material ထည့်ပါ သို့မဟုတ် No materials used ကို ရွေးပါ။");
     let photoPath="";
     const photo=e.target.elements.photo.files[0];
