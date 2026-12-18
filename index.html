@@ -148,7 +148,7 @@ function inventoryTable(data){return table(["Category","Item","SKU","Stock","Uni
 async function renderField(){
  const tickets=await rows("tickets");const open=tickets.filter(t=>!["COMPLETED","CLOSED"].includes(t.status));
  const jobs=open.filter(t=>t.assigned_to===state.user.id||!t.assigned_to);
- const inv=await rows("inventory");
+ const inv=await rows("inventory","id,item_name");
  $("field").innerHTML=`<div class="card"><h3>Assigned Field Jobs</h3><div class="small muted">သင့်ထံ Assign လုပ်ထားသော Ticket နှင့် မည်သူ့ကိုမျှ Assign မလုပ်ရသေးသော Ticket များကို ပြထားပါသည်။ Inventory စာရင်းနှင့် လက်ကျန်ကို မပြသပါ။</div>${table(["Customer","Type","Address","Status","Report"],jobs.map(t=>`<tr><td>${esc(t.customer_name)}</td><td>${esc(t.issue_type)}</td><td>${esc(t.address)}</td><td>${esc(t.status)}</td><td><button onclick="window.openReport('${t.id}')">Submit Report</button></td></tr>`).join(""))}</div>
  <div id="fieldReportCard" class="card hidden"></div>`;
  window.openReport=(id)=>{const t=open.find(x=>x.id===id);if(!t)return;const box=$("fieldReportCard");box.classList.remove("hidden");box.innerHTML=`<h3>Field Report · ${esc(t.customer_name)}</h3><form id="fieldReportForm"><label>Work Result</label><textarea name="report_text" required rows="3"></textarea><label>Used Materials</label><div id="materials"></div><button type="button" class="secondary" id="addMaterial">+ Add Material</button><div style="margin-top:12px"><label>Ticket Status</label><select name="ticket_status"><option>COMPLETED</option><option>IN_PROGRESS</option><option>OPEN</option></select></div><button style="margin-top:14px">Submit Field Report & Deduct Stock</button></form>`;
