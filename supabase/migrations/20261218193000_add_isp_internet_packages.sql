@@ -14,13 +14,17 @@ create table if not exists public.internet_packages (
 );
 alter table public.internet_packages enable row level security;
 grant select, insert, update, delete on public.internet_packages to authenticated;
+drop policy if exists internet_packages_select_tenant on public.internet_packages;
 create policy internet_packages_select_tenant on public.internet_packages for select to authenticated
 using ((select private.is_platform_owner()) or (select private.has_isp_role(internet_packages.isp_id, array['admin','intake','field']::text[])));
+drop policy if exists internet_packages_insert_admin on public.internet_packages;
 create policy internet_packages_insert_admin on public.internet_packages for insert to authenticated
 with check ((select private.is_platform_owner()) or (select private.has_isp_role(internet_packages.isp_id, array['admin']::text[])));
+drop policy if exists internet_packages_update_admin on public.internet_packages;
 create policy internet_packages_update_admin on public.internet_packages for update to authenticated
 using ((select private.is_platform_owner()) or (select private.has_isp_role(internet_packages.isp_id, array['admin']::text[])))
 with check ((select private.is_platform_owner()) or (select private.has_isp_role(internet_packages.isp_id, array['admin']::text[])));
+drop policy if exists internet_packages_delete_admin on public.internet_packages;
 create policy internet_packages_delete_admin on public.internet_packages for delete to authenticated
 using ((select private.is_platform_owner()) or (select private.has_isp_role(internet_packages.isp_id, array['admin']::text[])));
 alter table public.tickets add column if not exists internet_package_id uuid references public.internet_packages(id) on delete set null;
