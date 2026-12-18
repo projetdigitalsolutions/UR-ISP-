@@ -1,798 +1,189 @@
-
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="my">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>UR ISP Portal</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UR-ISP Portal</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
-*{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#f3f6fb;color:#172033}
-button,input,select,textarea{font:inherit}
-button{cursor:pointer}
-.hidden{display:none!important}
-.layout{display:flex;min-height:100vh}
-.sidebar{width:245px;background:#10213e;color:white;padding:22px 16px;flex-shrink:0}
-.brand{font-size:22px;font-weight:bold;margin-bottom:25px}
-.nav button{display:block;width:100%;padding:13px;margin:5px 0;border:0;border-radius:8px;background:transparent;color:#dbe7ff;text-align:left}
-.nav button:hover,.nav button.active{background:#244574}
-.main{flex:1;min-width:0}
-.topbar{height:65px;background:white;border-bottom:1px solid #e5eaf1;display:flex;align-items:center;justify-content:space-between;padding:0 25px}
-.content{padding:25px;max-width:1300px;margin:auto}
-.card{background:white;border:1px solid #e5eaf1;border-radius:13px;padding:20px;margin-bottom:18px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}
-.stat{font-size:28px;font-weight:bold;margin-top:10px}
-.muted{color:#718096;font-size:13px}
-.btn{border:0;border-radius:8px;background:#1755b5;color:white;padding:11px 16px}
-.btn:disabled{opacity:.6;cursor:not-allowed}
-.danger{background:#c53c45}
-.secondary{background:#e9eef7;color:#233653}
-input,select,textarea{width:100%;padding:11px;border:1px solid #d5dce8;border-radius:8px;margin:6px 0 14px;background:white}
-.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
-table{width:100%;border-collapse:collapse;min-width:600px}
-th,td{padding:12px;border-bottom:1px solid #edf0f5;text-align:left;font-size:14px}
-th{background:#f7f9fc}
-.table-wrap{overflow-x:auto}
-.badge{padding:5px 9px;border-radius:20px;background:#e8f2ff;color:#1755b5;font-size:12px}
-.login-wrap{min-height:100vh;display:grid;place-items:center;padding:20px}
-.login{background:white;padding:30px;border-radius:16px;width:min(420px,100%);box-shadow:0 10px 35px #10213e15}
-.login h1{color:#174b9c}
-.notice{padding:12px;border-radius:8px;background:#fff4d8;color:#755300;margin:12px 0}
-#message,.form-message{margin:12px 0;font-size:14px}
-@media(max-width:760px){
-.layout{display:block}
-.sidebar{width:100%;padding:14px}
-.brand{margin:0 0 12px}
-.nav{display:flex;overflow:auto;gap:5px}
-.nav button{white-space:nowrap;width:auto}
-.topbar{padding:0 15px}
-.content{padding:14px}
-}
+:root{--bg:#f4f7fb;--card:#fff;--ink:#152238;--muted:#6b7890;--line:#e5eaf2;--brand:#1769aa;--nav:#10253f;--good:#16845b;--bad:#c43d4b;--warn:#a96a00}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}button,input,select,textarea{font:inherit}button{border:0;border-radius:9px;padding:10px 14px;background:var(--brand);color:white;cursor:pointer}button.secondary{background:#eaf1f8;color:#17436b}button.danger{background:#b83b48}button:disabled{opacity:.5;cursor:not-allowed}input,select,textarea{width:100%;border:1px solid var(--line);border-radius:9px;padding:10px;background:white;color:var(--ink)}label{display:block;font-weight:650;font-size:13px;margin:10px 0 5px}.hidden{display:none!important}.muted{color:var(--muted)}.small{font-size:12px}.login{max-width:430px;margin:8vh auto;padding:28px;background:white;border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 40px #132b4512}.login h1{margin:0 0 5px}.shell{display:grid;grid-template-columns:245px 1fr;min-height:100vh}.side{background:var(--nav);color:white;padding:22px 14px}.brand{font-size:20px;font-weight:800;padding:0 10px 22px}.who{padding:12px;background:#ffffff12;border-radius:10px;margin-bottom:16px;font-size:13px}.nav button{display:block;width:100%;text-align:left;background:transparent;color:#d9e6f5;margin:3px 0}.nav button.active,.nav button:hover{background:#ffffff1b;color:white}.main{padding:26px;min-width:0}.top{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:22px}.top h2{margin:0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:17px;margin-bottom:15px}.metric{font-size:27px;font-weight:800}.metric-label{color:var(--muted);font-size:13px}.toolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-bottom:12px}.toolbar input{max-width:320px}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:650px}th,td{text-align:left;padding:11px 10px;border-bottom:1px solid var(--line);font-size:13px;vertical-align:top}th{color:var(--muted);font-weight:700;background:#fafbfd}.pill{display:inline-block;border-radius:99px;padding:3px 9px;background:#edf2f8;font-size:11px;font-weight:700}.pill.good{background:#e4f6ee;color:#126844}.pill.bad{background:#fdebed;color:#a62c3a}.pill.warn{background:#fff2d9;color:#865400}.formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:4px 12px}.actions{display:flex;gap:7px;flex-wrap:wrap}.notice{padding:12px 14px;border-radius:10px;background:#fff6df;color:#795400;margin:12px 0}.success{background:#e8f7ef;color:#146342}.error{background:#fdebed;color:#a62c3a}.section{display:none}.section.active{display:block}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.tabs button{background:#eaf1f8;color:#17436b}.tabs button.active{background:var(--brand);color:white}.right{margin-left:auto}.inline{display:flex;gap:8px;align-items:center}.inline input{width:auto}.empty{padding:24px;text-align:center;color:var(--muted)}@media(max-width:800px){.shell{grid-template-columns:1fr}.side{padding:12px}.nav{display:flex;overflow:auto;gap:4px}.nav button{white-space:nowrap;width:auto}.brand{padding:5px 8px}.main{padding:14px}.top{align-items:flex-start;flex-direction:column}}
 </style>
 </head>
 <body>
-
-<!-- LOGIN -->
-<div id="loginPage" class="login-wrap">
-  <div class="login">
-    <h1>UR ISP Portal</h1>
-    <p class="muted">Internet Service Provider Management</p>
-    <div id="loginMessage" class="form-message"></div>
-    <form id="loginForm">
-      <label>Email</label>
-      <input id="email" type="email" required placeholder="Enter email">
-      <label>Password</label>
-      <input id="password" type="password" required placeholder="Enter password">
-      <button id="loginButton" class="btn" style="width:100%" type="submit">Login</button>
-    </form>
-  </div>
+<div id="loginView" class="login">
+  <h1>UR-ISP Portal</h1><div class="muted">ISP Operations & Customer Support</div>
+  <div id="loginMessage" class="notice hidden"></div>
+  <form id="loginForm">
+    <label>Email</label><input id="email" type="email" autocomplete="username" required>
+    <label>Password</label><input id="password" type="password" autocomplete="current-password" required>
+    <button style="width:100%;margin-top:16px">Sign in</button>
+  </form>
+  <p class="small muted">Owner / ISP Admin / Intake / Field အကောင့်ဖြင့် ဝင်ပါ။</p>
 </div>
-
-<!-- APPLICATION -->
-<div id="app" class="layout hidden">
-  <aside class="sidebar">
-    <div class="brand">UR ISP Portal</div>
-    <div class="nav">
-      <button class="active" data-page="dashboard">Dashboard</button>
-      <button data-page="tickets">Tickets</button>
-      <button data-page="inventory">Inventory</button>
-      <button data-page="orders">Hardware Orders</button>
-      <button data-page="finance">Finance</button>
-      <button data-page="members">ISP Members</button>
-      <button data-page="credits">Credits & Reports</button>
-    </div>
-    <button class="btn danger" style="width:100%;margin-top:25px" id="logoutButton">Logout</button>
-  </aside>
-
-  <main class="main">
-    <header class="topbar">
-      <strong id="pageTitle">Dashboard</strong>
-      <span id="userEmail" class="muted"></span>
-    </header>
-
-    <section class="content">
-      <div id="message"></div>
-
-      <!-- DASHBOARD -->
-      <section id="dashboardPage">
-        <h2>Dashboard</h2>
-        <div class="grid">
-          <div class="card"><div class="muted">ISP Name</div><div class="stat" id="ispName">-</div></div>
-          <div class="card"><div class="muted">Total Tickets</div><div class="stat" id="ticketCount">0</div></div>
-          <div class="card"><div class="muted">Inventory Items</div><div class="stat" id="inventoryCount">0</div></div>
-          <div class="card"><div class="muted">Credit Balance</div><div class="stat" id="creditBalance">0</div></div>
-        </div>
-        <div class="card">
-          <h3>Account Information</h3>
-          <p id="accountRole">Role: -</p>
-          <p id="accountIsp">ISP ID: -</p>
-          <p class="muted">Access is controlled by Supabase Authentication and database RLS.</p>
-        </div>
-      </section>
-
-      <!-- TICKETS -->
-      <section id="ticketsPage" class="hidden">
-        <h2>Tickets</h2>
-        <div class="card">
-          <h3>Create Ticket</h3>
-          <form id="ticketForm">
-            <div class="form-grid">
-              <div><label>Customer Name</label><input id="customerName" required></div>
-              <div><label>Phone</label><input id="customerPhone"></div>
-              <div><label>Address</label><input id="customerAddress"></div>
-              <div><label>Issue Type</label>
-                <select id="issueType">
-                  <option>INSTALL</option><option>REPAIR</option>
-                  <option>COMPLAINT</option><option>OTHER</option>
-                </select>
-              </div>
-            </div>
-            <label>Notes</label><textarea id="ticketNotes"></textarea>
-            <button class="btn">Create Ticket</button>
-          </form>
-        </div>
-        <div class="card">
-          <h3>Ticket List</h3>
-          <div class="table-wrap"><table>
-            <thead><tr><th>Customer</th><th>Phone</th><th>Issue</th><th>Status</th><th>Date</th></tr></thead>
-            <tbody id="ticketRows"></tbody>
-          </table></div>
-        </div>
-      </section>
-
-      <!-- INVENTORY -->
-      <section id="inventoryPage" class="hidden">
-        <h2>Inventory</h2>
-        <div class="card">
-          <h3>Add Inventory Item</h3>
-          <form id="inventoryForm">
-            <div class="form-grid">
-              <div><label>Item Name</label><input id="itemName" required></div>
-              <div><label>Quantity</label><input id="stockQty" type="number" min="0" required></div>
-              <div><label>Unit</label><input id="stockUnit" value="pcs"></div>
-              <div><label>Low Stock Alert</label><input id="lowStock" type="number" min="0" value="5"></div>
-            </div>
-            <button class="btn">Save Item</button>
-          </form>
-        </div>
-        <div class="card"><div class="table-wrap"><table>
-          <thead><tr><th>Item</th><th>Quantity</th><th>Unit</th><th>Alert</th></tr></thead>
-          <tbody id="inventoryRows"></tbody>
-        </table></div></div>
-      </section>
-
-      <!-- HARDWARE ORDERS -->
-      <section id="ordersPage" class="hidden">
-        <h2>Hardware Orders</h2>
-        <div class="card">
-          <form id="orderForm">
-            <div class="form-grid">
-              <div><label>Item Name</label><input id="orderItem" required></div>
-              <div><label>Quantity</label><input id="orderQty" type="number" min="1" required></div>
-              <div><label>Unit Price</label><input id="orderPrice" type="number" min="0" step="0.01" required></div>
-            </div>
-            <label>Notes</label><textarea id="orderNotes"></textarea>
-            <button class="btn">Create Order</button>
-          </form>
-        </div>
-        <div class="card"><div class="table-wrap"><table>
-          <thead><tr><th>Item</th><th>Qty</th><th>Unit Price</th><th>Total</th><th>Status</th></tr></thead>
-          <tbody id="orderRows"></tbody>
-        </table></div></div>
-      </section>
-
-      <!-- FINANCE -->
-      <section id="financePage" class="hidden">
-        <h2>Finance Ledger</h2>
-        <div class="card">
-          <form id="financeForm">
-            <div class="form-grid">
-              <div><label>Transaction Type</label>
-                <select id="txType"><option>INCOME</option><option>EXPENSE</option></select>
-              </div>
-              <div><label>Category</label><input id="txCategory" required></div>
-              <div><label>Amount</label><input id="txAmount" type="number" min="0.01" step="0.01" required></div>
-              <div><label>Date</label><input id="txDate" type="date" required></div>
-            </div>
-            <label>Description</label><textarea id="txDescription"></textarea>
-            <button class="btn">Save Transaction</button>
-          </form>
-        </div>
-        <div class="card"><div class="table-wrap"><table>
-          <thead><tr><th>Type</th><th>Category</th><th>Amount</th><th>Date</th><th>Description</th></tr></thead>
-          <tbody id="financeRows"></tbody>
-        </table></div></div>
-      </section>
-
-      <!-- MEMBERS -->
-      <section id="membersPage" class="hidden">
-        <h2>ISP Members</h2>
-        <div class="notice">
-          Member invitations must be performed by a trusted server-side Supabase Auth workflow.
-          This page only displays existing memberships.
-        </div>
-        <div class="card"><div class="table-wrap"><table>
-          <thead><tr><th>User ID</th><th>Role</th><th>Status</th></tr></thead>
-          <tbody id="memberRows"></tbody>
-        </table></div></div>
-      </section>
-
-      <!-- CREDITS -->
-      <section id="creditsPage" class="hidden">
-        <h2>Credits & Reports</h2>
-        <div class="grid">
-          <div class="card"><div class="muted">Credit Balance</div><div class="stat" id="creditBalance2">0</div></div>
-        </div>
-        <div class="notice">
-          Credit purchase, payment approval, report ordering and credit deduction
-          require secure server-side database functions. They are not enabled here.
-        </div>
-        <div class="card"><h3>Report Orders</h3><div class="table-wrap"><table>
-          <thead><tr><th>Report</th><th>Period</th><th>Credits</th><th>Status</th></tr></thead>
-          <tbody id="reportRows"></tbody>
-        </table></div></div>
-      </section>
-    </section>
-  </main>
+<div id="appView" class="shell hidden">
+ <aside class="side">
+  <div class="brand">UR-ISP</div><div class="who" id="whoBox"></div>
+  <nav class="nav" id="nav"></nav>
+  <button class="secondary" style="width:100%;margin-top:18px" id="logoutBtn">Log out</button>
+ </aside>
+ <main class="main">
+  <div class="top"><div><h2 id="pageTitle">Dashboard</h2><div class="muted small" id="tenantLine"></div></div><div id="subscriptionState"></div></div>
+  <div id="globalMessage" class="notice hidden"></div>
+  <section id="dashboard" class="section active"></section>
+  <section id="customers" class="section"></section>
+  <section id="tickets" class="section"></section>
+  <section id="intake" class="section"></section>
+  <section id="field" class="section"></section>
+  <section id="inventory" class="section"></section>
+  <section id="members" class="section"></section>
+  <section id="owner" class="section"></section>
+  <section id="plans" class="section"></section>
+  <section id="finance" class="section"></section>
+  <section id="reports" class="section"></section>
+ </main>
 </div>
-
 <script>
-/* ===================================
-   SUPABASE CONFIGURATION
-=================================== */
-
-const SUPABASE_URL =
-  "https://tnwpqqaqngeaijxzrdvo.supabase.co";
-
-const SUPABASE_ANON_KEY =
-  "sb_publishable_yXAWmKTLZCAmsMc0GGpNrA_E0N0hvRp";
-
-const db = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_ANON_KEY
-);
-
-/* ===================================
-   APPLICATION STATE
-=================================== */
-
-let currentUser = null;
-let currentMember = null;
-let currentClient = null;
-let isOwner = false;
-
-const $ = (id) => document.getElementById(id);
-
-function safe(value) {
-  return String(value ?? "").replace(/[&<>"']/g, c => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  }[c]));
+(() => {
+const SUPABASE_URL="https://tnwpqqaqngeaijxzrdvo.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY="sb_publishable_yXAWmKTLZCAmsMc0GGpNrA_E0N0hvRp";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+const $=id=>document.getElementById(id);
+const state={user:null,profile:null,member:null,client:null,plan:null,subscription:null,permissions:{},owner:false,customers:[],tickets:[],inventory:[],members:[]};
+const roleNames={owner:"Platform Owner",admin:"ISP Admin",intake:"Intake",field:"Field"};
+const navItems=[["dashboard","Dashboard",["owner","admin","intake","field"]],["owner","ISP & Subscription",["owner"]],["plans","Plans & Packages",["owner"]],["customers","Customers",["admin","intake"]],["tickets","All Tickets",["owner","admin","intake"]],["intake","Intake Desk",["admin","intake"]],["field","Field Jobs",["admin","field"]],["inventory","Inventory",["owner","admin","intake","field"]],["members","Users & Permissions",["admin"]],["finance","Finance Ledger",["admin"]],["reports","Credits & Reports",["admin"]]];
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function msg(text,type=""){const el=$("globalMessage");el.textContent=text;el.className="notice "+type;}
+function clearMsg(){$("globalMessage").className="notice hidden";}
+function money(v){return Number(v||0).toLocaleString()+" Ks";}
+function can(key){return state.owner||state.member?.role==="admin"||state.permissions[key]===true;}
+function activePlan(){return state.owner||state.subscription?.status==="active"||state.subscription?.status==="trialing";}
+function showPage(id){document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));$(id)?.classList.add("active");document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("active",x.dataset.page===id));$("pageTitle").textContent=({dashboard:"Dashboard",owner:"ISP & Subscription",plans:"Plans & Packages",customers:"Customer Database",tickets:"Ticket Management",intake:"Intake Desk",field:"Field Jobs",inventory:"Inventory",members:"Users & Permissions",finance:"Finance Ledger",reports:"Credits & Reports"})[id]||id;}
+function addNav(){const role=state.owner?"owner":state.member?.role||"field";$("nav").innerHTML=navItems.filter(x=>x[2].includes(role)).map(x=>`<button data-page="${x[0]}">${x[1]}</button>`).join("");$("nav").querySelectorAll("button").forEach(b=>b.onclick=()=>{showPage(b.dataset.page);renderPage(b.dataset.page)});}
+async function loadSession(){
+ const {data:{session}}=await db.auth.getSession();if(!session){$("loginView").classList.remove("hidden");$("appView").classList.add("hidden");return;}
+ state.user=session.user;
+ const {data:profile,error:pErr}=await db.from("profiles").select("*").eq("id",state.user.id).maybeSingle();
+ if(pErr)throw pErr;state.profile=profile;state.owner=profile?.platform_role==="owner";
+ if(!state.owner){
+  const {data:members,error:mErr}=await db.from("isp_members").select("*").eq("user_id",state.user.id).eq("is_active",true).limit(1);
+  if(mErr)throw mErr;if(!members?.length)throw new Error("ဒီအကောင့်မှာ ISP Membership မရှိပါ။ Owner/Admin ကို ဆက်သွယ်ပါ။");
+  state.member=members[0];
+  const {data:client,error:cErr}=await db.from("clients").select("*").eq("isp_id",state.member.isp_id).single();if(cErr)throw cErr;state.client=client;
+  const {data:sub}=await db.from("subscriptions").select("*,plans(*)").eq("isp_id",state.member.isp_id).order("created_at",{ascending:false}).limit(1).maybeSingle();
+  state.subscription=sub;state.plan=sub?.plans||null;
+  const {data:perms}=await db.from("staff_permissions").select("permission_key,is_allowed").eq("member_id",state.member.id);
+  state.permissions=Object.fromEntries((perms||[]).map(p=>[p.permission_key,p.is_allowed]));
+  if(!activePlan())msg("Subscription ကို Platform Owner မှ ပိတ်ထားခြင်း သို့မဟုတ် သက်တမ်းကုန်နေပါသည်။ Admin ကို ဆက်သွယ်ပါ။","error");
+ } else {state.member=null;state.client=null;}
+ $("loginView").classList.add("hidden");$("appView").classList.remove("hidden");
+ $("whoBox").innerHTML=`<b>${esc(state.profile?.display_name||state.user.email)}</b><br>${roleNames[state.owner?"owner":state.member.role]}<br><span class="small">${esc(state.client?.isp_name||"Platform")}</span>`;
+ $("tenantLine").textContent=state.owner?"Platform Owner":`${state.client.isp_name} · ${state.client.isp_id}`;
+ $("subscriptionState").innerHTML=state.owner?'<span class="pill good">OWNER ACCESS</span>':`<span class="pill ${activePlan()?"good":"bad"}">${esc(state.subscription?.status||"NO SUBSCRIPTION")}</span>`;
+ addNav();await renderPage("dashboard");
+}
+async function rows(table,cols="*"){let q=db.from(table).select(cols);if(!state.owner&&state.member)q=q.eq("isp_id",state.member.isp_id);const {data,error}=await q.order("created_at",{ascending:false}).limit(500);if(error)throw error;return data||[];}
+function table(headers,body){return `<div class="tablewrap"><table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${body||`<tr><td colspan="${headers.length}" class="empty">Data မရှိသေးပါ</td></tr>`}</tbody></table></div>`;}
+function metric(label,value){return `<div class="card"><div class="metric">${esc(value)}</div><div class="metric-label">${label}</div></div>`;}
+async function renderDashboard(){
+ const [ts,cs,inv]=await Promise.all([rows("tickets"),rows("customers"),rows("inventory")]);
+ $("dashboard").innerHTML=`<div class="grid">${metric("Tickets",ts.length)}${metric("Open Tickets",ts.filter(t=>!["CLOSED","COMPLETED"].includes(t.status)).length)}${metric("Customers",cs.length)}${metric("Inventory Items",inv.length)}</div>
+ <div class="card"><h3>Quick Actions</h3><div class="actions"><button onclick="window.go('intake')">New Complaint / Install</button><button class="secondary" onclick="window.go('customers')">Customer Search / Import</button><button class="secondary" onclick="window.go('inventory')">View Inventory</button></div></div>
+ <div class="card"><h3>Recent Tickets</h3>${table(["Customer","Type","Status","Created"],ts.slice(0,8).map(t=>`<tr><td>${esc(t.customer_name)}</td><td>${esc(t.issue_type)}</td><td><span class="pill">${esc(t.status)}</span></td><td>${new Date(t.created_at).toLocaleString()}</td></tr>`).join(""))}</div>`;
+}
+function customerForm(){return `<div class="card"><h3>Add Customer</h3><form id="customerForm" class="formgrid">
+<div><label>Customer ID</label><input name="customer_code" required></div><div><label>Name</label><input name="full_name" required></div><div><label>Phone</label><input name="phone"></div><div><label>MAC / ONU Serial</label><input name="mac_address"></div><div><label>Address</label><input name="address"></div><div><label>Ward / Zone</label><input name="zone"></div><div><label>Plan</label><input name="plan_name"></div><div><label>Status</label><select name="status"><option>ACTIVE</option><option>INACTIVE</option><option>OVERDUE</option></select></div><div style="grid-column:1/-1"><button>Save Customer</button></div></form></div>`;}
+async function renderCustomers(){
+ const data=await rows("customers");state.customers=data;
+ $("customers").innerHTML=`${customerForm()}<div class="card"><h3>Customer Database</h3><div class="toolbar"><input id="customerSearch" placeholder="Search ID / name / phone / MAC"><button class="secondary" id="exportCustomers">Export Excel</button><label class="secondary" style="padding:9px 12px;border-radius:9px;cursor:pointer">Import Excel<input id="importCustomers" type="file" accept=".xlsx,.xls,.csv" hidden></label></div><div id="customerTable">${customerTable(data)}</div><p class="small muted">Excel column names: customer_code, full_name, phone, mac_address, address, zone, plan_name, status</p></div>`;
+ $("customerForm").onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));const {error}=await db.from("customers").insert({...f,isp_id:state.member.isp_id});if(error)throw error;msg("Customer သိမ်းပြီးပါပြီ","success");await renderCustomers();};
+ $("customerSearch").oninput=e=>{$("customerTable").innerHTML=customerTable(data.filter(c=>Object.values(c).join(" ").toLowerCase().includes(e.target.value.toLowerCase())));};
+ $("exportCustomers").onclick=()=>exportXlsx(data,"UR-ISP-Customers.xlsx");
+ $("importCustomers").onchange=async e=>{try{const file=e.target.files[0];if(!file)return;const wb=XLSX.read(await file.arrayBuffer(),{type:"array"});const list=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:""});if(!list.length)throw new Error("Excel ထဲမှာ row မရှိပါ");const payload=list.map(x=>({...x,isp_id:state.member.isp_id}));const {error}=await db.from("customers").upsert(payload,{onConflict:"isp_id,customer_code"});if(error)throw error;msg(`${payload.length} customer records ထည့်ပြီးပါပြီ`,"success");await renderCustomers();}catch(err){msg(err.message,"error");}};
+}
+function customerTable(data){return table(["ID","Name","Phone","MAC / Serial","Address","Zone","Status"],data.map(c=>`<tr><td>${esc(c.customer_code)}</td><td>${esc(c.full_name)}</td><td>${esc(c.phone)}</td><td>${esc(c.mac_address)}</td><td>${esc(c.address)}</td><td>${esc(c.zone)}</td><td>${esc(c.status)}</td></tr>`).join(""));}
+function exportXlsx(data,name){const ws=XLSX.utils.json_to_sheet(data);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Data");XLSX.writeFile(wb,name);}
+async function renderTickets(){
+ const data=await rows("tickets");state.tickets=data;
+ $("tickets").innerHTML=`<div class="card"><h3>Ticket List</h3><div class="toolbar"><input id="ticketSearch" placeholder="Search customer / phone / ticket"><select id="ticketFilter"><option value="">All status</option><option>OPEN</option><option>ASSIGNED</option><option>IN_PROGRESS</option><option>COMPLETED</option><option>CLOSED</option></select><button class="secondary" id="ticketCsv">Export CSV</button></div><div id="ticketTable">${ticketTable(data)}</div></div>`;
+ const filter=()=>{const s=$("ticketSearch").value.toLowerCase(),st=$("ticketFilter").value;$("ticketTable").innerHTML=ticketTable(data.filter(t=>(!st||t.status===st)&&JSON.stringify(t).toLowerCase().includes(s)));};
+ $("ticketSearch").oninput=filter;$("ticketFilter").onchange=filter;$("ticketCsv").onclick=()=>exportXlsx(data,"UR-ISP-Tickets.xlsx");
+}
+function ticketTable(data){return table(["Customer","Phone","Type","Status","Assigned","Created"],data.map(t=>`<tr><td>${esc(t.customer_name)}</td><td>${esc(t.phone)}</td><td>${esc(t.issue_type)}</td><td><span class="pill">${esc(t.status)}</span></td><td>${esc(t.assigned_to)}</td><td>${new Date(t.created_at).toLocaleString()}</td></tr>`).join(""));}
+async function renderIntake(){
+ const customers=await rows("customers");
+ $("intake").innerHTML=`<div class="card"><h3>Intake Desk · Complaint / Install / Relocation</h3><form id="ticketForm" class="formgrid">
+ <div><label>Find Existing Customer (ID / Phone / Name)</label><input id="customerLookup" list="customerOptions" placeholder="Search customer"><datalist id="customerOptions">${customers.map(c=>`<option value="${esc(c.customer_code)}">${esc(c.full_name)} · ${esc(c.phone)}</option>`).join("")}</datalist></div>
+ <input type="hidden" name="customer_id" id="ticketCustomerId"><div><label>Customer Name</label><input name="customer_name" id="ticketCustomerName" required></div><div><label>Phone</label><input name="phone" id="ticketPhone"></div><div><label>Issue Type</label><select name="issue_type"><option>COMPLAIN</option><option>INSTALL</option><option>RELOCATION</option></select></div><div><label>Address</label><input name="address" id="ticketAddress"></div><div><label>Ward / Zone</label><input name="zone"></div><div><label>Assign Field Staff</label><select name="assigned_to" id="assignField"><option value="">Unassigned</option></select></div><div style="grid-column:1/-1"><label>Complaint / Install Notes</label><textarea name="notes" rows="3"></textarea></div><div style="grid-column:1/-1"><button>Create Ticket</button></div></form></div>
+ <div class="card"><h3>Customer History / Open Tickets</h3><div class="toolbar"><input id="intakeSearch" placeholder="Search customer complaint history"></div><div id="intakeTable"></div></div>`;
+ const {data:staff}=await db.from("isp_members").select("id,user_id,role").eq("isp_id",state.member.isp_id).eq("is_active",true).eq("role","field");
+ $("assignField").innerHTML+=(staff||[]).map(s=>`<option value="${s.user_id}">${s.user_id.slice(0,8)}</option>`).join("");
+ $("customerLookup").onchange=()=>{const c=customers.find(x=>x.customer_code===$("customerLookup").value||x.phone===$("customerLookup").value);if(c){$("ticketCustomerId").value=c.id;$("ticketCustomerName").value=c.full_name;$("ticketPhone").value=c.phone||"";$("ticketAddress").value=c.address||"";}};
+ const t=await rows("tickets");const render=arr=>$("intakeTable").innerHTML=ticketTable(arr);render(t);
+ $("intakeSearch").oninput=e=>render(t.filter(x=>JSON.stringify(x).toLowerCase().includes(e.target.value.toLowerCase())));
+ $("ticketForm").onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));const {data,error}=await db.from("tickets").insert({...f,isp_id:state.member.isp_id,status:f.assigned_to?"ASSIGNED":"OPEN"}).select().single();if(error)throw error;msg("Ticket ဖွင့်ပြီးပါပြီ","success");e.target.reset();const fresh=await rows("tickets");render(fresh);};
+}
+async function renderInventory(){
+ const data=await rows("inventory");state.inventory=data;
+ $("inventory").innerHTML=`<div class="card"><h3>Inventory Stock</h3><div class="toolbar"><input id="invSearch" placeholder="Search item"><button class="secondary" id="invExport">Export Excel</button></div><div id="invTable">${inventoryTable(data)}</div></div>
+ ${(!state.owner&&can("inventory.manage"))?`<div class="card"><h3>Add / Update Stock Item</h3><form id="invForm" class="formgrid"><div><label>Category</label><select name="category"><option>ONU</option><option>Fiber Cable</option><option>Patchcord</option><option>Adapter</option><option>Other</option></select></div><div><label>Item Name</label><input name="item_name" required></div><div><label>SKU</label><input name="sku"></div><div><label>Quantity</label><input name="stock_qty" type="number" min="0" value="0" required></div><div><label>Unit</label><input name="unit" value="pcs"></div><div><label>Low Stock Alert</label><input name="low_stock_alert" type="number" min="0" value="10"></div><div><button>Save Item</button></div></form></div>`:""}`;
+ $("invSearch").oninput=e=>$("invTable").innerHTML=inventoryTable(data.filter(x=>JSON.stringify(x).toLowerCase().includes(e.target.value.toLowerCase())));
+ $("invExport").onclick=()=>exportXlsx(data,"UR-ISP-Inventory.xlsx");
+ if($("invForm"))$("invForm").onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.stock_qty=Number(f.stock_qty);f.low_stock_alert=Number(f.low_stock_alert);const {error}=await db.from("inventory").insert({...f,isp_id:state.member.isp_id});if(error)throw error;msg("Inventory item သိမ်းပြီးပါပြီ","success");await renderInventory();};
+}
+function inventoryTable(data){return table(["Category","Item","SKU","Stock","Unit","Low Stock"],data.map(i=>`<tr><td>${esc(i.category||"Other")}</td><td>${esc(i.item_name)}</td><td>${esc(i.sku)}</td><td><b>${i.stock_qty}</b></td><td>${esc(i.unit)}</td><td>${i.stock_qty<=i.low_stock_alert?'<span class="pill bad">LOW</span>':"OK"}</td></tr>`).join(""));}
+async function renderField(){
+ const tickets=await rows("tickets");const open=tickets.filter(t=>!["COMPLETED","CLOSED"].includes(t.status));
+ const inv=await rows("inventory");
+ $("field").innerHTML=`<div class="card"><h3>Assigned Field Jobs</h3><div class="small muted">ကိုယ့်အကောင့်ကို Assign လုပ်ထားတဲ့ Ticket တွေကိုပဲ လုပ်ဆောင်ပါ။</div>${table(["Customer","Type","Address","Status","Report"],open.filter(t=>t.assigned_to===state.user.id||state.member.role==="admin").map(t=>`<tr><td>${esc(t.customer_name)}</td><td>${esc(t.issue_type)}</td><td>${esc(t.address)}</td><td>${esc(t.status)}</td><td><button onclick="window.openReport('${t.id}')">Submit Report</button></td></tr>`).join(""))}</div>
+ <div id="fieldReportCard" class="card hidden"></div>
+ <div class="card"><h3>Current Stock</h3>${inventoryTable(inv)}</div>`;
+ window.openReport=(id)=>{const t=open.find(x=>x.id===id);if(!t)return;const box=$("fieldReportCard");box.classList.remove("hidden");box.innerHTML=`<h3>Field Report · ${esc(t.customer_name)}</h3><form id="fieldReportForm"><label>Work Result</label><textarea name="report_text" required rows="3"></textarea><label>Used Materials</label><div id="materials"></div><button type="button" class="secondary" id="addMaterial">+ Add Material</button><div style="margin-top:12px"><label>Ticket Status</label><select name="ticket_status"><option>COMPLETED</option><option>IN_PROGRESS</option><option>OPEN</option></select></div><button style="margin-top:14px">Submit Field Report & Deduct Stock</button></form>`;
+ const add=()=>{const d=document.createElement("div");d.className="formgrid material-row";d.innerHTML=`<div><label>Item</label><select class="mat-id">${inv.map(i=>`<option value="${i.id}">${esc(i.item_name)} (${i.stock_qty} ${esc(i.unit)})</option>`).join("")}</select></div><div><label>Qty Used</label><input class="mat-qty" type="number" min="1" value="1"></div>`;$("materials").appendChild(d);};add();$("addMaterial").onclick=add;
+ $("fieldReportForm").onsubmit=async e=>{e.preventDefault();const materials=[...document.querySelectorAll(".material-row")].map(r=>({inventory_id:r.querySelector(".mat-id").value,qty:Number(r.querySelector(".mat-qty").value)})).filter(x=>x.inventory_id&&x.qty>0);const f=Object.fromEntries(new FormData(e.target));const {error}=await db.rpc("submit_field_report",{p_ticket_id:id,p_report_text:f.report_text,p_materials:materials,p_status:f.ticket_status});if(error)throw error;msg("Field Report တင်ပြီး Stock အလိုအလျောက်နှုတ်ပြီးပါပြီ","success");await renderField();};
+ };
+}
+async function renderMembers(){
+ const data=await rows("isp_members");state.members=data;
+ const cap=Number(state.client?.max_users_plan||4);
+ $("members").innerHTML=`<div class="card"><h3>ISP Users · ${data.length}/${cap===0?"Unlimited":cap}</h3><form id="memberForm" class="formgrid"><div><label>Display Name</label><input name="display_name" required></div><div><label>Email</label><input name="email" type="email" required></div><div><label>Temporary Password</label><input name="password" type="password" minlength="8" required></div><div><label>Role</label><select name="role"><option value="intake">Intake</option><option value="field">Field</option></select></div><div><button ${cap>0&&data.length>=cap?"disabled":""}>Create User</button></div></form><p class="small muted">ISP Admin သည် Plan ရဲ့ User Limit အတွင်း Intake / Field အကောင့်များ ဖန်တီးနိုင်သည်။</p></div>
+ <div class="card"><h3>Members & Permissions</h3>${table(["User ID","Role","Active","Actions"],data.map(m=>`<tr><td>${m.user_id}</td><td>${esc(m.role)}</td><td>${m.is_active?"Active":"Disabled"}</td><td><button class="secondary" onclick="window.toggleMember('${m.id}',${!m.is_active})">${m.is_active?"Disable":"Enable"}</button><button class="secondary" onclick="window.editPerms('${m.id}')">Permissions</button></td></tr>`).join(""))}</div><div id="permissionCard" class="card hidden"></div>`;
+ $("memberForm").onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));const {data,error}=await db.functions.invoke("manage-isp-users",{body:{action:"create_member",isp_id:state.member.isp_id,...f}});if(error)throw error;msg("User အကောင့် ဖန်တီးပြီးပါပြီ","success");await renderMembers();};
+ window.toggleMember=async(id,active)=>{const {error}=await db.from("isp_members").update({is_active:active}).eq("id",id);if(error)throw error;await renderMembers();};
+ window.editPerms=async(id)=>{const m=data.find(x=>x.id===id);const keys=["customers.view","customers.create","customers.update","tickets.view","tickets.create","tickets.update","inventory.view","inventory.consume","inventory.manage","finance.view","finance.manage"];const {data:perms}=await db.from("staff_permissions").select("*").eq("member_id",id);const map=Object.fromEntries((perms||[]).map(x=>[x.permission_key,x.is_allowed]));$("permissionCard").classList.remove("hidden");$("permissionCard").innerHTML=`<h3>Permissions · ${m.role}</h3><form id="permForm">${keys.map(k=>`<label class="inline"><input style="width:auto" type="checkbox" name="${k}" ${map[k]?"checked":""}> ${k}</label>`).join("")}<button style="margin-top:12px">Save Permissions</button></form>`;$("permForm").onsubmit=async e=>{e.preventDefault();for(const k of keys){const allowed=!!e.target.elements[k].checked;const old=perms?.find(x=>x.permission_key===k);const q=old?db.from("staff_permissions").update({is_allowed:allowed}).eq("id",old.id):db.from("staff_permissions").insert({member_id:id,permission_key:k,is_allowed:allowed});const {error}=await q;if(error)throw error;}msg("Permissions သိမ်းပြီးပါပြီ","success");};};
+}
+async function renderOwner(){
+ const [clients,subs,pays,orders]=await Promise.all([db.from("clients").select("*").order("created_at",{ascending:false}),db.from("subscriptions").select("*,plans(*)").order("created_at",{ascending:false}),db.from("report_payments").select("*").order("created_at",{ascending:false}),db.from("report_orders").select("*").order("created_at",{ascending:false})]);
+ for(const r of [clients,subs,pays,orders])if(r.error)throw r.error;
+ $("owner").innerHTML=`<div class="grid">${metric("ISPs",clients.data.length)}${metric("Active Subscriptions",subs.data.filter(s=>s.status==="active").length)}${metric("Pending Payments",pays.data.filter(p=>p.status==="pending").length)}${metric("Report Orders",orders.data.length)}</div>
+ <div class="card"><h3>Create ISP & Initial Admin Account</h3><form id="createIspForm" class="formgrid"><div><label>ISP ID (unique)</label><input name="isp_id" required></div><div><label>ISP Name</label><input name="isp_name" required></div><div><label>Contact Phone</label><input name="contact_phone"></div><div><label>Plan</label><select name="plan_code"><option>STARTER</option><option>GROWTH</option><option>ENTERPRISE</option></select></div><div><label>Admin Email</label><input name="email" type="email" required></div><div><label>Temporary Password</label><input name="password" type="password" minlength="8" required></div><div><label>Admin Display Name</label><input name="display_name" required></div><div><button>Create ISP + Admin</button></div></form></div>
+ <div class="card"><h3>Manual Subscription Control</h3>${table(["ISP","Plan","Status","Start","End","Control"],clients.data.map(c=>{const s=subs.data.find(x=>x.isp_id===c.isp_id);return `<tr><td>${esc(c.isp_name)}<br><span class="small">${esc(c.isp_id)}</span></td><td>${esc(s?.plans?.plan_name||c.plan_assigned)}</td><td><span class="pill ${s?.status==="active"?"good":"bad"}">${esc(s?.status||"none")}</span></td><td>${s?new Date(s.starts_at).toLocaleDateString():"-"}</td><td>${s?.ends_at?new Date(s.ends_at).toLocaleDateString():"No end"}</td><td><button class="${s?.status==="active"?"danger":"secondary"}" onclick="window.setSub('${c.isp_id}','${s?.id||""}','${s?.status||"none"}')">${s?.status==="active"?"Turn OFF":"Turn ON"}</button></td></tr>`}).join(""))}</div>
+ <div class="card"><h3>Pending Payments</h3>${table(["ISP","Amount","Reference","Status","Date"],pays.data.map(p=>`<tr><td>${esc(p.isp_id)}</td><td>${money(p.amount)}</td><td>${esc(p.payment_reference)}</td><td>${esc(p.status)}</td><td>${new Date(p.created_at).toLocaleDateString()}</td></tr>`).join(""))}</div>`;
+ $("createIspForm").onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));const {data,error}=await db.functions.invoke("manage-isp-users",{body:{action:"create_isp",...f}});if(error)throw error;msg("ISP နဲ့ Admin Account ဖန်တီးပြီးပါပြီ","success");await renderOwner();};
+ window.setSub=async(isp,id,status)=>{if(status==="active"){const {error}=await db.from("subscriptions").update({status:"cancelled"}).eq("id",id);if(error)throw error;}else{const {data:plan}=await db.from("plans").select("id").eq("plan_code",(await db.from("clients").select("plan_assigned").eq("isp_id",isp).single()).data.plan_assigned).single();if(!plan)throw new Error("Plan မတွေ့ပါ");const {error}=await db.from("subscriptions").insert({isp_id:isp,plan_id:plan.id,status:"active",starts_at:new Date().toISOString()});if(error)throw error;}msg("Subscription status ပြောင်းပြီးပါပြီ","success");await renderOwner();};
+}
+async function renderPlans(){
+ const [p,packages,costs]=await Promise.all([db.from("plans").select("*"),db.from("credit_packages").select("*"),db.from("report_credit_costs").select("*")]);for(const r of [p,packages,costs])if(r.error)throw r.error;
+ $("plans").innerHTML=`<div class="card"><h3>Plans</h3>${table(["Code","Plan","Monthly Ticket Limit","Active"],p.data.map(x=>`<tr><td>${esc(x.plan_code)}</td><td>${esc(x.plan_name)}</td><td>${x.monthly_ticket_limit??"Unlimited"}</td><td>${x.is_active?"Yes":"No"}</td></tr>`).join(""))}</div><div class="card"><h3>Credit Packages</h3>${table(["Package","Credits","Price","Currency"],packages.data.map(x=>`<tr><td>${esc(x.package_name)}</td><td>${x.credits}</td><td>${money(x.price)}</td><td>${esc(x.currency)}</td></tr>`).join(""))}</div><div class="card"><h3>Report Credit Costs</h3>${table(["Report","Credits","Active"],costs.data.map(x=>`<tr><td>${esc(x.report_name)}</td><td>${x.credits_required}</td><td>${x.is_active?"Yes":"No"}</td></tr>`).join(""))}</div>`;
 }
 
-function showMessage(text, error = false) {
-  const el = $("message");
-  el.textContent = text;
-  el.style.color = error ? "#bd2735" : "#167443";
+async function renderFinance(){
+ const data=await rows("finance_ledger");
+ $("finance").innerHTML=`<div class="grid">${metric("Income",money(data.filter(x=>x.tx_type==="INCOME").reduce((a,x)=>a+Number(x.amount),0)))}${metric("Expense",money(data.filter(x=>x.tx_type==="EXPENSE").reduce((a,x)=>a+Number(x.amount),0)))}${metric("Net",money(data.reduce((a,x)=>a+(x.tx_type==="INCOME"?1:-1)*Number(x.amount),0)))}</div><div class="card"><h3>Add Finance Entry</h3><form id="financeForm" class="formgrid"><div><label>Type</label><select name="tx_type"><option>INCOME</option><option>EXPENSE</option></select></div><div><label>Category</label><input name="category" required></div><div><label>Amount (Ks)</label><input name="amount" type="number" min="1" required></div><div><label>Date</label><input name="tx_date" type="date" required></div><div><label>Description</label><input name="description"></div><div><button>Save Entry</button></div></form></div><div class="card"><h3>Finance Ledger</h3><div class="toolbar"><button class="secondary" id="financeExport">Export Excel</button></div>${table(["Date","Type","Category","Amount","Description"],data.map(x=>`<tr><td>${esc(x.tx_date)}</td><td>${esc(x.tx_type)}</td><td>${esc(x.category)}</td><td>${money(x.amount)}</td><td>${esc(x.description)}</td></tr>`).join(""))}</div>`;
+ $("financeForm").onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.amount=Number(f.amount);const {error}=await db.from("finance_ledger").insert({...f,isp_id:state.member.isp_id});if(error)throw error;msg("Finance entry သိမ်းပြီးပါပြီ","success");await renderFinance();};$("financeExport").onclick=()=>exportXlsx(data,"UR-ISP-Finance.xlsx");
+}
+async function renderReports(){
+ const [wallet,packages,costs,orders,payments]=await Promise.all([db.from("credit_wallets").select("*").eq("isp_id",state.member.isp_id).maybeSingle(),db.from("credit_packages").select("*").eq("is_active",true),db.from("report_credit_costs").select("*").eq("is_active",true),db.from("report_orders").select("*").eq("isp_id",state.member.isp_id).order("created_at",{ascending:false}),db.from("report_payments").select("*").eq("isp_id",state.member.isp_id).order("created_at",{ascending:false})]);for(const r of [packages,costs,orders,payments])if(r.error)throw r.error;
+ $("reports").innerHTML=`<div class="grid">${metric("Credit Balance",wallet.data?.balance??0)}${metric("Report Orders",orders.data.length)}${metric("Pending Payments",payments.data.filter(x=>x.status==="pending").length)}</div><div class="card"><h3>Available Report Costs</h3>${table(["Report","Credits"],costs.data.map(x=>`<tr><td>${esc(x.report_name)}</td><td>${x.credits_required}</td></tr>`).join(""))}</div><div class="card"><h3>Buy Credits · Submit Payment Reference</h3><form id="creditPayment" class="formgrid"><div><label>Package</label><select name="package_id">${packages.data.map(x=>`<option value="${x.id}">${esc(x.package_name)} · ${x.credits} credits · ${money(x.price)}</option>`).join("")}</select></div><div><label>Amount Paid (Ks)</label><input name="amount" type="number" min="1" required></div><div><label>Payment Reference</label><input name="payment_reference" required></div><div><button>Submit for Owner Approval</button></div></form><p class="small muted">Credit balance သည် Owner အတည်ပြုပြီးမှ တိုးမည်။</p></div><div class="card"><h3>Payment History</h3>${table(["Reference","Amount","Status","Date"],payments.data.map(x=>`<tr><td>${esc(x.payment_reference)}</td><td>${money(x.amount)}</td><td>${esc(x.status)}</td><td>${new Date(x.created_at).toLocaleDateString()}</td></tr>`).join(""))}</div><div class="card"><h3>Historical Report Requests</h3>${table(["Report","Period","Credits","Status"],orders.data.map(x=>`<tr><td>${esc(x.report_code)}</td><td>${esc(x.period_start)} – ${esc(x.period_end)}</td><td>${x.credits_charged}</td><td>${esc(x.status)}</td></tr>`).join(""))}</div>`;
+ $("creditPayment").onsubmit=async e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));f.amount=Number(f.amount);const {error}=await db.from("report_payments").insert({...f,isp_id:state.member.isp_id,currency:"MMK",status:"pending",created_by:state.user.id});if(error)throw error;msg("Payment ကို Owner ထံ ပေးပို့ပြီးပါပြီ","success");await renderReports();};
 }
 
-function clearMessage() {
-  $("message").textContent = "";
-}
-
-function showLogin(error = "") {
-  $("app").classList.add("hidden");
-  $("loginPage").classList.remove("hidden");
-  $("loginMessage").textContent = error;
-}
-
-function showApp() {
-  $("loginPage").classList.add("hidden");
-  $("app").classList.remove("hidden");
-}
-
-/* ===================================
-   AUTHENTICATION
-=================================== */
-
-async function init() {
-  const { data, error } = await db.auth.getSession();
-
-  if (error) {
-    showLogin(error.message);
-    return;
-  }
-
-  if (data.session) {
-    await loadApp();
-  } else {
-    showLogin();
-  }
-}
-
-$("loginForm").addEventListener("submit", async (event) => {
-  event.preventDefault();
-
-  const button = $("loginButton");
-  button.disabled = true;
-  $("loginMessage").textContent = "Signing in...";
-
-  try {
-    const { error } = await db.auth.signInWithPassword({
-      email: $("email").value.trim(),
-      password: $("password").value
-    });
-
-    if (error) throw error;
-
-    await loadApp();
-  } catch (error) {
-    $("loginMessage").textContent =
-      error instanceof Error ? error.message : "Login failed.";
-  } finally {
-    button.disabled = false;
-  }
-});
-
-async function logout() {
-  const { error } = await db.auth.signOut();
-
-  if (error) {
-    showMessage(error.message, true);
-    return;
-  }
-
-  currentUser = null;
-  currentMember = null;
-  currentClient = null;
-  isOwner = false;
-
-  showLogin();
-}
-
-$("logoutButton").addEventListener("click", logout);
-
-db.auth.onAuthStateChange((event) => {
-  if (event === "SIGNED_OUT") {
-    currentUser = null;
-    currentMember = null;
-    currentClient = null;
-    isOwner = false;
-    showLogin();
-  }
-});
-
-/* ===================================
-   LOAD USER AND ISP MEMBERSHIP
-=================================== */
-
-async function loadApp() {
-  clearMessage();
-
-  const { data: userData, error: userError } =
-    await db.auth.getUser();
-
-  if (userError || !userData.user) {
-    showLogin(userError?.message || "Please login.");
-    return;
-  }
-
-  currentUser = userData.user;
-
-  const { data: profile, error: profileError } =
-    await db.from("profiles")
-      .select("platform_role")
-      .eq("id", currentUser.id)
-      .maybeSingle();
-
-  if (profileError) {
-    showLogin("Profile error: " + profileError.message);
-    return;
-  }
-
-  isOwner = profile?.platform_role === "owner";
-
-  const { data: member, error: memberError } =
-    await db.from("isp_members")
-      .select("id,isp_id,user_id,role,is_active")
-      .eq("user_id", currentUser.id)
-      .eq("is_active", true)
-      .maybeSingle();
-
-  if (memberError) {
-    showLogin("Membership error: " + memberError.message);
-    return;
-  }
-
-  currentMember = member;
-
-  if (member) {
-    const { data: client, error: clientError } =
-      await db.from("clients")
-        .select("isp_id,isp_name,plan_assigned")
-        .eq("isp_id", member.isp_id)
-        .maybeSingle();
-
-    if (clientError) {
-      showLogin(clientError.message);
-      return;
-    }
-
-    currentClient = client;
-  }
-
-  showApp();
-
-  $("userEmail").textContent = currentUser.email || "";
-  $("ispName").textContent =
-    currentClient?.isp_name || (isOwner ? "Platform Owner" : "Not assigned");
-
-  $("accountRole").textContent =
-    "Role: " + (isOwner ? "Platform Owner" : member?.role || "No membership");
-
-  $("accountIsp").textContent =
-    "ISP ID: " + (member?.isp_id || (isOwner ? "Platform" : "Not assigned"));
-
-  await loadDashboard();
-}
-
-/* ===================================
-   NAVIGATION
-=================================== */
-
-function showPage(name, button) {
-  document.querySelectorAll(".content > section").forEach(section => {
-    section.classList.add("hidden");
-  });
-
-  $(name + "Page").classList.remove("hidden");
-
-  document.querySelectorAll(".nav button").forEach(btn => {
-    btn.classList.remove("active");
-  });
-
-  if (button) button.classList.add("active");
-
-  $("pageTitle").textContent =
-    name.charAt(0).toUpperCase() + name.slice(1);
-
-  clearMessage();
-}
-
-document.querySelectorAll(".nav button").forEach(button => {
-  button.addEventListener("click", () => {
-    showPage(button.dataset.page, button);
-  });
-});
-
-function tenantReady() {
-  if (!currentMember?.isp_id || !currentMember.is_active) {
-    showMessage(
-      "No active ISP membership is assigned to this account.",
-      true
-    );
-    return false;
-  }
-
-  return true;
-}
-
-/* ===================================
-   DASHBOARD
-=================================== */
-
-async function loadDashboard() {
-  if (!tenantReady()) return;
-
-  const ispId = currentMember.isp_id;
-
-  const [tickets, inventory, wallet] = await Promise.all([
-    db.from("tickets")
-      .select("id", { count: "exact", head: true })
-      .eq("isp_id", ispId),
-
-    db.from("inventory")
-      .select("id", { count: "exact", head: true })
-      .eq("isp_id", ispId),
-
-    db.from("credit_wallets")
-      .select("balance")
-      .eq("isp_id", ispId)
-      .maybeSingle()
-  ]);
-
-  if (tickets.error) showMessage(tickets.error.message, true);
-  if (inventory.error) showMessage(inventory.error.message, true);
-  if (wallet.error) showMessage(wallet.error.message, true);
-
-  $("ticketCount").textContent = tickets.count ?? 0;
-  $("inventoryCount").textContent = inventory.count ?? 0;
-
-  const balance = wallet.data?.balance ?? 0;
-  $("creditBalance").textContent = balance;
-  $("creditBalance2").textContent = balance;
-
-  await Promise.all([
-    loadTickets(),
-    loadInventory(),
-    loadOrders(),
-    loadFinance(),
-    loadMembers(),
-    loadReports()
-  ]);
-}
-
-/* ===================================
-   TICKETS
-=================================== */
-
-async function loadTickets() {
-  if (!tenantReady()) return;
-
-  const { data, error } = await db.from("tickets")
-    .select("*")
-    .eq("isp_id", currentMember.isp_id)
-    .order("created_at", { ascending: false })
-    .limit(100);
-
-  if (error) {
-    showMessage(error.message, true);
-    return;
-  }
-
-  $("ticketRows").innerHTML = (data || []).map(item => `
-    <tr>
-      <td>${safe(item.customer_name)}</td>
-      <td>${safe(item.phone)}</td>
-      <td>${safe(item.issue_type)}</td>
-      <td><span class="badge">${safe(item.status)}</span></td>
-      <td>${safe(new Date(item.created_at).toLocaleDateString())}</td>
-    </tr>
-  `).join("");
-}
-
-$("ticketForm").addEventListener("submit", async event => {
-  event.preventDefault();
-  if (!tenantReady()) return;
-
-  const { error } = await db.from("tickets").insert({
-    isp_id: currentMember.isp_id,
-    customer_name: $("customerName").value.trim(),
-    phone: $("customerPhone").value.trim(),
-    address: $("customerAddress").value.trim(),
-    issue_type: $("issueType").value,
-    notes: $("ticketNotes").value.trim()
-  });
-
-  if (error) {
-    showMessage(error.message, true);
-    return;
-  }
-
-  event.target.reset();
-  showMessage("Ticket created successfully.");
-
-  await loadTickets();
-  await loadDashboard();
-});
-
-/* ===================================
-   INVENTORY
-=================================== */
-
-async function loadInventory() {
-  if (!tenantReady()) return;
-
-  const { data, error } = await db.from("inventory")
-    .select("*")
-    .eq("isp_id", currentMember.isp_id)
-    .order("item_name")
-    .limit(200);
-
-  if (error) {
-    showMessage(error.message, true);
-    return;
-  }
-
-  $("inventoryRows").innerHTML = (data || []).map(item => `
-    <tr>
-      <td>${safe(item.item_name)}</td>
-      <td>${safe(item.stock_qty)}</td>
-      <td>${safe(item.unit)}</td>
-      <td>${safe(item.low_stock_alert)}</td>
-    </tr>
-  `).join("");
-}
-
-$("inventoryForm").addEventListener("submit", async event => {
-  event.preventDefault();
-  if (!tenantReady()) return;
-
-  const { error } = await db.from("inventory").insert({
-    isp_id: currentMember.isp_id,
-    item_name: $("itemName").value.trim(),
-    stock_qty: Number($("stockQty").value),
-    unit: $("stockUnit").value.trim(),
-    low_stock_alert: Number($("lowStock").value)
-  });
-
-  if (error) {
-    showMessage(error.message, true);
-    return;
-  }
-
-  event.target.reset();
-  showMessage("Inventory item saved.");
-
-  await loadInventory();
-  await loadDashboard();
-});
-
-/* ===================================
-   HARDWARE ORDERS
-=================================== */
-
-async function loadOrders() {
-  if (!tenantReady()) return;
-
-  const { data, error } = await db.from("hardware_orders")
-    .select("*")
-    .eq("isp_id", currentMember.isp_id)
-    .order("created_at", { ascending: false })
-    .limit(100);
-
-  if (error) {
-    showMessage(error.message, true);
-    return;
-  }
-
-  $("orderRows").innerHTML = (data || []).map(item => `
-    <tr>
-      <td>${safe(item.item_name)}</td>
-      <td>${safe(item.qty)}</td>
-      <td>${safe(item.unit_price)}</td>
-      <td>${safe(item.total_amount)}</td>
-      <td>${safe(item.status)}</td>
-    </tr>
-  `).join("");
-}
-
-$("orderForm").addEventListener("submit", async event => {
-  event.preventDefault();
-  if (!tenantReady()) return;
-
-  const { error } = await db.from("hardware_orders").insert({
-    isp_id: currentMember.isp_id,
-    item_name: $("orderItem").value.trim(),
-    qty: Number($("orderQty").value),
-    unit_price: Number($("orderPrice").value),
-    notes: $("orderNotes").value.trim()
-  });
-
-  if (error) {
-    showMessage(error.message, true);
-    return;
-  }
-
-  event.target.reset();
-  showMessage("Hardware order created.");
-  await loadOrders();
-});
-
-/* ===================================
-   FINANCE
-=================================== */
-
-async function loadFinance() {
-  if (!tenantReady()) return;
-
-  const { data, error } = await db.from("finance_ledger")
-    .select("*")
-    .eq("isp_id", currentMember.isp_id)
-    .order("tx_date", { ascending: false })
-    .limit(100);
-
-  if (error) {
-    showMessage(error.message, true);
-    return;
-  }
-
-  $("financeRows").innerHTML = (data || []).map(item => `
-    <tr>
-      <td>${safe(item.tx_type)}</td>
-      <td>${safe(item.category)}</td>
-      <td>${safe(item.amount)}</td>
-      <td>${safe(item.tx_date)}</td>
-      <td>${safe(item.description)}</td>
-    </tr>
-  `).join("");
-}
-
-$("financeForm").addEventListener("submit", async event => {
-  event.preventDefault();
-  if (!tenantReady()) return;
-
-  const { error } = await db.from("finance_ledger").insert({
-    isp_id: currentMember.isp_id,
-    tx_type: $("txType").value,
-    category: $("txCategory").value.trim(),
-    amount: Number($("txAmount").value),
-    tx_date: $("txDate").value,
-    description: $("txDescription").value.trim()
-  });
-
-  if (error) {
-    showMessage(error.message, true);
-    return;
-  }
-
-  event.target.reset();
-  showMessage("Finance transaction saved.");
-  await loadFinance();
-});
-
-/* ===================================
-   ISP MEMBERS
-=================================== */
-
-async function loadMembers() {
-  if (!tenantReady()) return;
-
-  const { data, error } = await db.from("isp_members")
-    .select("id,user_id,role,is_active")
-    .eq("isp_id", currentMember.isp_id);
-
-  if (error) {
-    showMessage(error.message, true);
-    return;
-  }
-
-  $("memberRows").innerHTML = (data || []).map(item => `
-    <tr>
-      <td>${safe(item.user_id)}</td>
-      <td>${safe(item.role)}</td>
-      <td>${item.is_active ? "Active" : "Inactive"}</td>
-    </tr>
-  `).join("");
-}
-
-/* ===================================
-   REPORT ORDERS
-=================================== */
-
-async function loadReports() {
-  if (!tenantReady()) return;
-
-  const { data, error } = await db.from("report_orders")
-    .select("*")
-    .eq("isp_id", currentMember.isp_id)
-    .order("created_at", { ascending: false })
-    .limit(100);
-
-  if (error) {
-    showMessage(error.message, true);
-    return;
-  }
-
-  $("reportRows").innerHTML = (data || []).map(item => `
-    <tr>
-      <td>${safe(item.report_code)}</td>
-      <td>${safe(item.period_start)} - ${safe(item.period_end)}</td>
-      <td>${safe(item.credits_charged)}</td>
-      <td>${safe(item.status)}</td>
-    </tr>
-  `).join("");
-}
-
-/* ===================================
-   START APPLICATION
-=================================== */
-
-init();
+async function renderPage(id){clearMsg();try{if(!state.owner&&!activePlan()&&!["dashboard","inventory"].includes(id))throw new Error("Subscription ပိတ်ထားသဖြင့် ဒီ Feature ကို အသုံးမပြုနိုင်ပါ။");if(id==="dashboard")await renderDashboard();if(id==="customers")await renderCustomers();if(id==="tickets")await renderTickets();if(id==="intake")await renderIntake();if(id==="field")await renderField();if(id==="inventory")await renderInventory();if(id==="members")await renderMembers();if(id==="owner")await renderOwner();if(id==="plans")await renderPlans();if(id==="finance")await renderFinance();if(id==="reports")await renderReports();}catch(e){msg(e.message||String(e),"error");}}
+window.go=id=>{showPage(id);renderPage(id).catch(e=>msg(e.message,"error"));};
+$("loginForm").onsubmit=async e=>{e.preventDefault();$("loginMessage").classList.add("hidden");const {error}=await db.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error){$("loginMessage").textContent=error.message;$("loginMessage").className="notice error";return;}try{await loadSession();}catch(err){await db.auth.signOut();$("loginMessage").textContent=err.message;$("loginMessage").className="notice error";}};
+$("logoutBtn").onclick=async()=>{await db.auth.signOut();location.reload();};
+db.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT")location.reload();});
+loadSession().catch(e=>{ $("loginMessage").textContent=e.message;$("loginMessage").className="notice error";$("loginView").classList.remove("hidden");});
+})();
 </script>
-</body>
-</html>
+</body></html>
