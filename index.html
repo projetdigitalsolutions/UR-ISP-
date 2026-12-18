@@ -210,7 +210,6 @@ async function renderIntake(){
  if(staffError)throw staffError;
  const profiles=staff?.length?await db.from("profiles").select("id,display_name").in("id",staff.map(x=>x.user_id)):{data:[]};
  const names=Object.fromEntries((profiles.data||[]).map(x=>[x.id,x.display_name]));
- $("assignField").innerHTML+=$( "assignField").innerHTML;
  $("assignField").innerHTML='<option value="">Unassigned</option>'+(staff||[]).map(x=>'<option value="'+esc(x.user_id)+'">'+esc(names[x.user_id]||x.user_id.slice(0,8))+'</option>').join("");
 
  const lookup=$("customerLookup"),suggestions=$("customerSuggestions");
@@ -353,7 +352,7 @@ async function renderCompletionReports(){
  };
 }
 
-async function renderMembers(){async function renderMembers(){
+async function renderMembers(){
  const data=await rows("isp_members");state.members=data;
  const cap=Number(state.client?.max_users_plan||4);
  $("members").innerHTML=`<div class="card"><h3>ISP Users · ${data.length}/${cap===0?"Unlimited":cap}</h3><form id="memberForm" class="formgrid"><div><label>Display Name</label><input name="display_name" required></div><div><label>Email</label><input name="email" type="email" required></div><div><label>Temporary Password</label><input name="password" type="password" minlength="8" required></div><div><label>Role</label><select name="role"><option value="intake">Intake</option><option value="field">Field</option></select></div><div><button ${cap>0&&data.length>=cap?"disabled":""}>Create User</button></div></form><p class="small muted">ISP Admin သည် Plan ရဲ့ User Limit အတွင်း Intake / Field အကောင့်များ ဖန်တီးနိုင်သည်။</p></div>
