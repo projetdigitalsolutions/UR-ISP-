@@ -189,7 +189,9 @@ async function renderTickets(){
 }
 function ticketTable(data){return table(["Customer","Phone","Type","Priority","Status","Assigned","Created"],data.map(t=>`<tr><td>${esc(t.customer_name)}</td><td>${esc(t.phone)}</td><td>${esc(t.issue_type)}</td><td>${esc(t.priority||"Normal")}</td><td><span class="pill">${esc(t.status)}</span></td><td>${esc(t.assigned_to)}</td><td>${new Date(t.created_at).toLocaleString()}</td></tr>`).join(""));}
 async function renderIntake(){
- const customers=await rows("customers");
+ const [customers,planResult]=await Promise.all([rows("customers"),db.from("plans").select("id,plan_code,plan_name").eq("is_active",true).order("plan_code")]);
+ if(planResult.error)throw planResult.error;
+ const installPlans=planResult.data||[];
  $("intake").innerHTML=
  '<div class="card"><h3>Intake Desk · Complaint / Install / Relocation</h3><form id="ticketForm" class="formgrid">'+
  '<div style="position:relative;grid-column:1/-1"><label>Find Existing Customer (ID / Name / Phone / MAC)</label><input id="customerLookup" autocomplete="off" placeholder="Customer ID, name, phone or MAC ရိုက်ရှာပါ"><div id="customerSuggestions" class="card hidden" style="position:absolute;z-index:20;top:100%;left:0;right:0;max-height:260px;overflow:auto;padding:8px;margin:4px 0"></div><div class="small muted">Customer ရှိပြီးသားဆို ရှာပြီးရွေးပါ။ Install အတွက် Customer အသစ်လည်း ဖန်တီးနိုင်ပါတယ်။</div></div>'+
@@ -197,6 +199,7 @@ async function renderIntake(){
  '<div><label>Customer Name</label><input name="customer_name" id="ticketCustomerName" required></div>'+
  '<div><label>Phone</label><input name="phone" id="ticketPhone"></div>'+
  '<div><label>Ticket Type</label><select name="issue_type" id="ticketType"><option value="INSTALL">Install</option><option value="COMPLAIN">Complain</option><option value="RELOCATION">Relocation</option></select></div>'+
+ '<div id="installPlanWrap"><label>Install Plan *</label><select name="plan_id" id="installPlan" required><option value="">Select Internet Plan</option>'+installPlans.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.plan_name)+' · '+esc(p.plan_code)+'</option>').join("")+'</select></div>'+
  '<div><label>Priority</label><select name="priority"><option>Normal</option><option>High</option><option>Urgent</option></select></div>'+
  '<div><label>New Address</label><input name="address" id="ticketAddress"></div>'+
  '<div><label>New Ward / Zone</label><input name="zone" id="ticketZone"></div>'+
@@ -214,6 +217,10 @@ async function renderIntake(){
  $("assignField").innerHTML='<option value="">Unassigned</option>'+(staff||[]).map(x=>'<option value="'+esc(x.user_id)+'">'+esc(names[x.user_id]||x.user_id.slice(0,8))+'</option>').join("");
 
  const lookup=$("customerLookup"),suggestions=$("customerSuggestions");
+ const planSelect=$("installPlan"),planWrap=$("installPlanWrap"),typeSelect=$("ticketType");
+ const syncInstallFields=()=>{const isInstall=typeSelect.value==="INSTALL";planWrap.style.display=isInstall?"":"none";planSelect.required=isInstall;};
+ typeSelect.addEventListener("change",syncInstallFields);syncInstallFields();
+ if(!installPlans.length){planSelect.disabled=true;planSelect.innerHTML='<option value="">No active plans available — contact Owner</option>';}
  const chooseCustomer=c=>{
   $("ticketCustomerId").value=c.id;lookup.value=c.customer_code+" · "+c.full_name;
   $("ticketCustomerName").value=c.full_name||"";$("ticketPhone").value=c.phone||"";
@@ -237,14 +244,20 @@ async function renderIntake(){
   e.preventDefault();
   try{
    const f=Object.fromEntries(new FormData(e.target));let customerId=f.customer_id||null;
+   const selectedPlan=f.issue_type==="INSTALL"?installPlans.find(p=>p.id===f.plan_id):null;
+   if(f.issue_type==="INSTALL"&&!selectedPlan)throw new Error("Install အတွက် Internet Plan တစ်ခု ရွေးချယ်ပါ။");
    if(["COMPLAIN","RELOCATION"].includes(f.issue_type)&&!customerId)throw new Error("Complain / Relocation အတွက် ရှိပြီးသား Customer ကို ရှာရွေးပါ။");
    if(f.issue_type==="RELOCATION"&&(!f.old_zone||!f.old_address))throw new Error("Relocation အတွက် Customer ၏ မူလ Ward နှင့် Address လိုအပ်ပါသည်။");
    if(!customerId){
     const code="NEW-"+Date.now();
-    const {data:newCustomer,error:customerError}=await db.from("customers").insert({isp_id:state.member.isp_id,customer_code:code,full_name:f.customer_name,phone:f.phone||null,address:f.address||null,zone:f.zone||null,status:"ACTIVE"}).select("id").single();
+    const {data:newCustomer,error:customerError}=await db.from("customers").insert({isp_id:state.member.isp_id,customer_code:code,full_name:f.customer_name,phone:f.phone||null,address:f.address||null,zone:f.zone||null,plan_name:selectedPlan?.plan_name||null,status:"ACTIVE"}).select("id").single();
     if(customerError)throw customerError;customerId=newCustomer.id;
+   }else if(f.issue_type==="INSTALL"&&selectedPlan){
+    const {error:planUpdateError}=await db.from("customers").update({plan_name:selectedPlan.plan_name}).eq("id",customerId).eq("isp_id",state.member.isp_id);
+    if(planUpdateError)throw planUpdateError;
    }
-   const payload={customer_name:f.customer_name,phone:f.phone||null,issue_type:f.issue_type,priority:f.priority,address:f.address||null,zone:f.zone||null,old_zone:f.old_zone||null,old_address:f.old_address||null,notes:f.notes||null,customer_id:customerId,isp_id:state.member.isp_id,assigned_to:f.assigned_to||null,assigned_to_user_id:f.assigned_to||null,status:f.assigned_to?"ASSIGNED":"OPEN"};
+   const ticketNotes=[selectedPlan?"Install Plan: "+selectedPlan.plan_name:null,f.notes||null].filter(Boolean).join("\\n")||null;
+   const payload={customer_name:f.customer_name,phone:f.phone||null,issue_type:f.issue_type,priority:f.priority,address:f.address||null,zone:f.zone||null,old_zone:f.old_zone||null,old_address:f.old_address||null,notes:ticketNotes,customer_id:customerId,isp_id:state.member.isp_id,assigned_to:f.assigned_to||null,assigned_to_user_id:f.assigned_to||null,status:f.assigned_to?"ASSIGNED":"OPEN"};
    const {error}=await db.from("tickets").insert(payload);if(error)throw error;
    msg("Ticket ဖန်တီးပြီးပါပြီ။","success");e.target.reset();
    const fresh=await rows("tickets");draw(fresh);
