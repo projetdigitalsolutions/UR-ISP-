@@ -54,3 +54,9 @@ with check (
   or (select private.has_isp_role(customers.isp_id, array['admin','intake']::text[]))
   or (select private.has_permission(customers.isp_id, 'customers.create'))
 );
+
+
+-- Support tenant-scoped recent-record queries and ticket/customer joins.
+create index if not exists customers_isp_created_idx on public.customers (isp_id, created_at desc);
+create index if not exists tickets_isp_created_idx on public.tickets (isp_id, created_at desc);
+create index if not exists tickets_customer_id_idx on public.tickets (customer_id);
