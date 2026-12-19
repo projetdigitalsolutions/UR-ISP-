@@ -410,7 +410,7 @@ async function renderOwner(){
    const {data,error}=await db.functions.invoke("manage-isp-users",{body:{action:"begin_owner_impersonation",isp_id:ispId,user_id:userId}});
    if(error)throw new Error(await readableError(error));if(data?.error)throw new Error(data.error);
    sessionStorage.setItem(IMPERSONATION_KEY,JSON.stringify({session,log_id:data.log_id,isp_id:ispId,isp_name:ispName,admin_name:adminName,owner_user_id:session.user.id}));
-   const {data:verified,error:verifyError}=await db.auth.verifyOtp({token_hash:data.token_hash,type:"magiclink"});
+   const {data:verified,error:verifyError}=await db.auth.verifyOtp({token_hash:data.token_hash,type:"email"});
    if(verifyError||!verified?.session){sessionStorage.removeItem(IMPERSONATION_KEY);await db.auth.setSession({access_token:session.access_token,refresh_token:session.refresh_token});throw new Error(verifyError?.message||"Admin session ဖွင့်မရပါ။");}
    $("returnOwnerBtn").hidden=false;msg(ispName+" · ISP Admin အဖြစ် ဝင်ရောက်ပြီးပါပြီ။","success");await loadSession();
   }catch(err){msg(await readableError(err),"error");}
