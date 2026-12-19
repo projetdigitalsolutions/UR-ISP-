@@ -400,7 +400,7 @@ async function renderOwner(){
  <div class="card"><h3>Pending Payments</h3>${table(["ISP","Amount","Reference","Status","Date"],pays.data.map(p=>`<tr><td>${esc(p.isp_id)}</td><td>${money(p.amount)}</td><td>${esc(p.payment_reference)}</td><td>${esc(p.status)}</td><td>${new Date(p.created_at).toLocaleDateString()}</td></tr>`).join(""))}</div>`;
  const {data:adminList,error:adminListError}=await db.functions.invoke("manage-isp-users",{body:{action:"list_isp_admins"}});
  if(adminListError)throw new Error(await readableError(adminListError));if(adminList?.error)throw new Error(adminList.error);
- $("ownerAdminAccounts").innerHTML=table(["ISP","Admin Email","Display Name","Status","Action"],(adminList.clients||[]).flatMap(c=>(c.admins||[]).map(a=>`<tr><td>${esc(c.isp_name)}<br><span class="small">${esc(c.isp_id)}</span></td><td>${esc(a.email)}</td><td>${esc(a.display_name)}</td><td>${a.is_active?"Active":"Disabled"}</td><td><div class="actions"><button ${a.is_active?"":"disabled"} onclick="window.loginAsIspAdmin('${esc(c.isp_id)}','${esc(a.user_id)}','${esc(c.isp_name)}','${esc(a.display_name)}')">Login as Admin</button><button class="secondary" onclick="window.resetOwnerAdminPassword('${esc(c.isp_id)}','${esc(a.user_id)}','${esc(a.email)}')">Reset Password</button><button class="secondary" onclick="window.changeOwnerAdminEmail('${esc(c.isp_id)}','${esc(a.user_id)}','${esc(a.email)}')">Change Email</button></td></tr>`)).join(""));
+ $("ownerAdminAccounts").innerHTML=table(["ISP","Admin Email","Display Name","Status","Action"],(adminList.clients||[]).flatMap(c=>(c.admins||[]).map(a=>`<tr><td>${esc(c.isp_name)}<br><span class="small">${esc(c.isp_id)}</span></td><td>${esc(a.email)}</td><td>${esc(a.display_name)}</td><td>${a.is_active?"Active":"Disabled"}</td><td><div class="actions"><button ${a.is_active?"":"disabled"} onclick="window.loginAsIspAdmin('${esc(c.isp_id)}','${esc(a.user_id)}','${esc(c.isp_name)}','${esc(a.display_name)}')">Login as Admin</button><button class="secondary" onclick="window.resetOwnerAdminPassword('${esc(c.isp_id)}','${esc(a.user_id)}','${esc(a.email)}')">Reset Password</button><button class="secondary" onclick="window.changeOwnerAdminEmail('${esc(c.isp_id)}','${esc(a.user_id)}','${esc(a.email)}')">Change Email</button></div></td></tr>`)).join(""));
  window.loginAsIspAdmin=async(ispId,userId,ispName,adminName)=>{
   if(!state.owner){msg("Platform Owner သာ အသုံးပြုနိုင်ပါသည်။","error");return;}
   if(sessionStorage.getItem(IMPERSONATION_KEY)){msg("Admin အကောင့်ထဲတွင် ရှိနေပြီးဖြစ်သည်။ အရင် Owner Portal သို့ ပြန်သွားပါ။","error");return;}
@@ -412,7 +412,7 @@ async function renderOwner(){
    sessionStorage.setItem(IMPERSONATION_KEY,JSON.stringify({session,log_id:data.log_id,isp_id:ispId,isp_name:ispName,admin_name:adminName,owner_user_id:session.user.id}));
    const {data:verified,error:verifyError}=await db.auth.verifyOtp({token_hash:data.token_hash,type:"magiclink"});
    if(verifyError||!verified?.session){sessionStorage.removeItem(IMPERSONATION_KEY);await db.auth.setSession({access_token:session.access_token,refresh_token:session.refresh_token});throw new Error(verifyError?.message||"Admin session ဖွင့်မရပါ။");}
-   msg(ispName+" · ISP Admin အဖြစ် ဝင်ရောက်ပြီးပါပြီ။","success");await loadSession();
+   $("returnOwnerBtn").hidden=false;msg(ispName+" · ISP Admin အဖြစ် ဝင်ရောက်ပြီးပါပြီ။","success");await loadSession();
   }catch(err){msg(await readableError(err),"error");}
  };
  window.returnToOwnerPortal=async()=>{
@@ -481,7 +481,7 @@ async function renderPage(id){clearMsg();try{if(!state.owner&&!activePlan()&&!["
 window.go=id=>{showPage(id);renderPage(id).catch(e=>msg(e.message,"error"));};
 $("loginForm").onsubmit=async e=>{e.preventDefault();$("loginMessage").classList.add("hidden");const {error}=await db.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error){$("loginMessage").textContent=error.message;$("loginMessage").className="notice error";return;}try{await loadSession();}catch(err){$("loginMessage").textContent="Login အောင်မြင်ပါတယ်၊ ဒါပေမယ့် Portal ဖွင့်ရာမှာ ပြဿနာရှိနေပါတယ်: "+(err.message||String(err));$("loginMessage").className="notice error";$("loginView").classList.remove("hidden");$("appView").classList.add("hidden");}};
 $("logoutBtn").onclick=async()=>{if(sessionStorage.getItem(IMPERSONATION_KEY)){if(!confirm("Owner session အပါအဝင် အကောင့်မှ ထွက်မှာ သေချာပါသလား?"))return;sessionStorage.removeItem(IMPERSONATION_KEY);}await db.auth.signOut();location.reload();};
-db.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"){$("appView").classList.add("hidden");$("loginView").classList.remove("hidden");$("loginForm").reset();}});
+db.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"&&!sessionStorage.getItem(IMPERSONATION_KEY)){$("appView").classList.add("hidden");$("loginView").classList.remove("hidden");$("loginForm").reset();}});
 window.addEventListener("unhandledrejection",e=>{const reason=e.reason;readableError(reason).then(m=>msg(m,"error"));});
 loadSession().catch(e=>{ $("loginMessage").textContent=e.message; $("loginMessage").className="notice error"; $("loginView").classList.remove("hidden");});
 })();
