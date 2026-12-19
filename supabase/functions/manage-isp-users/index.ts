@@ -237,6 +237,59 @@ Deno.serve(async (req) => {
       return reply({ ok: true, user_id: uid, role });
     }
 
+    if (action === "begin_owner_impersonation") {
+      if (!isOwner) return reply({ error: "Platform Owner access required" }, 403);
+      const ispId = String(body.isp_id || "").trim();
+      const targetUserId = String(body.user_id || "").trim();
+      if (!ispId || !targetUserId) return reply({ error: "ISP and Admin account are required" }, 400);
+
+      const { data: targetMember, error: memberErr } = await adminClient
+        .from("isp_members").select("id,user_id,role,is_active")
+        .eq("isp_id", ispId).eq("user_id", targetUserId).maybeSingle();
+      if (memberErr) return reply({ error: memberErr.message }, 500);
+      if (!targetMember || targetMember.role !== "admin" || !targetMember.is_active)
+        return reply({ error: "Active ISP Admin account not found for this ISP" }, 403);
+
+      const { data: targetAuth, error: targetErr } = await adminClient.auth.admin.getUserById(targetUserId);
+      if (targetErr || !targetAuth.user?.email)
+        return reply({ error: "Could not verify the ISP Admin login account" }, 404);
+
+      const { data: linkData, error: linkErr } = await adminClient.auth.admin.generateLink({
+        type: "magiclink",
+        email: targetAuth.user.email,
+      });
+      const tokenHash = linkData?.properties?.hashed_token;
+      if (linkErr || !tokenHash)
+        return reply({ error: linkErr?.message || "Could not create a secure one-time Admin session" }, 500);
+
+      const { data: audit, error: auditErr } = await adminClient
+        .from("owner_impersonation_logs").insert({
+          owner_user_id: caller.id,
+          isp_id: ispId,
+          target_user_id: targetUserId,
+          user_agent: req.headers.get("user-agent") || null,
+        }).select("id").single();
+      if (auditErr || !audit?.id) {
+        console.error("Could not write impersonation audit:", auditErr?.message);
+        return reply({ error: "Could not create the required audit record; login was not started" }, 500);
+      }
+      return reply({ ok: true, token_hash: tokenHash, log_id: audit.id, isp_id: ispId, target_user_id: targetUserId });
+    }
+
+    if (action === "end_owner_impersonation") {
+      if (!isOwner) return reply({ error: "Platform Owner access required" }, 403);
+      const logId = String(body.log_id || "").trim();
+      if (!logId) return reply({ error: "Audit log ID is required" }, 400);
+      const { data: audit, error: auditErr } = await adminClient
+        .from("owner_impersonation_logs")
+        .update({ status: "ended", ended_at: new Date().toISOString() })
+        .eq("id", logId).eq("owner_user_id", caller.id).eq("status", "active")
+        .select("id").maybeSingle();
+      if (auditErr) return reply({ error: auditErr.message }, 500);
+      if (!audit) return reply({ error: "Active impersonation audit record was not found" }, 404);
+      return reply({ ok: true });
+    }
+
     return reply({ error: "Unsupported action" }, 400);
   } catch (e) {
     console.error("manage-isp-users failed:", e);
