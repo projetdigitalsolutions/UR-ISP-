@@ -198,12 +198,12 @@ async function renderDashboard(){
  const visibleTickets=isField?ts.filter(t=>t.assigned_to_user_id===state.user.id||t.assigned_to===state.user.id):ts;
  let unassignedHtml="";
  if(state.member?.role==="admin"){
-  const [membersRes,profilesRes]=await Promise.all([
+  const [membersRes,namesRes]=await Promise.all([
    db.from("isp_members").select("user_id,role,is_active").eq("isp_id",state.member.isp_id).eq("role","field").eq("is_active",true),
-   db.from("profiles").select("id,display_name")
+   db.rpc("get_isp_field_staff_display_names",{p_isp_id:state.member.isp_id})
   ]);
-  if(membersRes.error)throw membersRes.error;if(profilesRes.error)throw profilesRes.error;
-  const activeField=membersRes.data||[],display=Object.fromEntries((profilesRes.data||[]).map(p=>[p.id,p.display_name||""]));
+  if(membersRes.error)throw membersRes.error;if(namesRes.error)throw namesRes.error;
+  const activeField=membersRes.data||[],display=Object.fromEntries((namesRes.data||[]).map(p=>[p.user_id,p.display_name||""]));
   const unassigned=ts.filter(t=>!t.assigned_to_user_id&&!t.assigned_to&&!["CLOSED","COMPLETED","VERIFIED"].includes(String(t.status||"").toUpperCase()));
   unassignedHtml='<div class="card"><h3>Unassigned Tickets ('+unassigned.length+')</h3><p class="small muted">Field Staff မသတ်မှတ်ရသေးသော Ticket များကို ဒီနေရာမှ Assign လုပ်နိုင်ပါတယ်။</p>'+
    (unassigned.length?table(["Customer","Ticket Type","Created","Assign Field Staff","Action"],unassigned.map(t=>'<tr><td>'+esc(t.customer_name||"-")+'</td><td>'+esc(t.issue_type||"-")+'</td><td>'+new Date(t.created_at).toLocaleString()+'</td><td><select id="assign-unassigned-'+esc(t.id)+'"><option value="">Select Field Staff</option>'+activeField.map((m,i)=>'<option value="'+esc(m.user_id)+'">'+esc(display[m.user_id]||("Field Staff "+(i+1)))+'</option>').join("")+'</select></td><td><button onclick="window.assignUnassignedTicket(\''+esc(t.id)+'\')">Assign</button></td></tr>').join("")):'<p class="muted">Unassigned Ticket မရှိပါ။</p>')+'</div>';
@@ -225,12 +225,11 @@ async function renderCustomers(){
 function customerTable(data){return table(["ID","Name","Phone","MAC / Serial","Internet Package","Address","Zone","Status"],data.map(c=>`<tr><td>${esc(c.customer_code)}</td><td>${esc(c.full_name)}</td><td>${esc(c.phone)}</td><td>${esc(c.mac_address)}</td><td>${esc(c.plan_name||"-")}</td><td>${esc(c.address)}</td><td>${esc(c.zone)}</td><td>${esc(c.status)}</td></tr>`).join(""));}
 function exportXlsx(data,name){const ws=XLSX.utils.json_to_sheet(data);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Data");XLSX.writeFile(wb,name);}
 async function loadAssignedDisplayNames(data){
- const ids=[...new Set((data||[]).map(t=>t.assigned_to_user_id||t.assigned_to).filter(v=>v&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)))];
  state.assignedDisplayNames={};
- if(!ids.length)return;
- const {data:profiles,error}=await db.from("profiles").select("id,display_name").in("id",ids);
+ if(!state.member?.isp_id)return;
+ const {data:staffNames,error}=await db.rpc("get_isp_field_staff_display_names",{p_isp_id:state.member.isp_id});
  if(error)throw error;
- state.assignedDisplayNames=Object.fromEntries((profiles||[]).map(p=>[p.id,String(p.display_name||"").trim()]).filter(x=>x[1]));
+ state.assignedDisplayNames=Object.fromEntries((staffNames||[]).map(p=>[p.user_id,String(p.display_name||"").trim()]).filter(x=>x[1]));
 }
 async function renderTickets(){
  const data=await rows("tickets");state.tickets=data;await loadAssignedDisplayNames(data);
@@ -265,8 +264,9 @@ async function renderIntake(){
 
  const {data:staff,error:staffError}=await db.from("isp_members").select("id,user_id,role").eq("isp_id",state.member.isp_id).eq("is_active",true).eq("role","field");
  if(staffError)throw staffError;
- const profiles=staff?.length?await db.from("profiles").select("id,display_name").in("id",staff.map(x=>x.user_id)):{data:[]};
- const names=Object.fromEntries((profiles.data||[]).map(x=>[x.id,String(x.display_name||"").trim()]));
+ const staffNames=staff?.length?await db.rpc("get_isp_field_staff_display_names",{p_isp_id:state.member.isp_id}):{data:[]};
+ if(staffNames.error)throw staffNames.error;
+ const names=Object.fromEntries((staffNames.data||[]).map(x=>[x.user_id,String(x.display_name||"").trim()]));
  $("assignField").innerHTML='<option value="">Select Field Staff</option>'+(staff||[]).map((x,i)=>'<option value="'+esc(x.user_id)+'">'+esc(names[x.user_id]||("Field Staff "+(i+1)))+'</option>').join("");
  if(!(staff||[]).length){$("assignField").disabled=true;$("assignField").innerHTML='<option value="">No active Field Staff account — create one first</option>';}
 
