@@ -235,7 +235,7 @@ async function renderIntake(){
  '<div id="complaintReasonWrap" style="display:none"><label>Complaint Reason *</label><select name="complaint_reason" id="complaintReason"><option value="">Select Complaint Reason</option><option value="LOS">LOS</option><option value="ONU No Power">ONU No Power</option><option value="Fiber Issues">Fiber Issues</option></select></div>'+ 
  '<div id="oldLocationWrap" style="display:none"><div><label>Old Ward / Zone (Relocation)</label><input name="old_zone" id="ticketOldZone"></div>'+
  '<div><label>Old Address (Relocation)</label><input name="old_address" id="ticketOldAddress"></div></div>'+
- '<div><label>Assign Field Staff</label><select name="assigned_to" id="assignField"><option value="">Unassigned</option></select></div>'+
+ '<div><label>Assign Field Staff *</label><select name="assigned_to" id="assignField" required><option value="">Select Field Staff</option></select></div>'+
  '<div style="grid-column:1/-1"><label>Complaint / Install Details / Note</label><textarea name="notes" rows="3"></textarea></div>'+
  '<div style="grid-column:1/-1"><button>Create Ticket</button></div></form></div>'+
  '<div class="card"><h3>Customer History / Tickets</h3><div class="toolbar"><input id="intakeSearch" placeholder="Search customer complaint history"></div><div id="intakeTable"></div></div>';
@@ -243,8 +243,9 @@ async function renderIntake(){
  const {data:staff,error:staffError}=await db.from("isp_members").select("id,user_id,role").eq("isp_id",state.member.isp_id).eq("is_active",true).eq("role","field");
  if(staffError)throw staffError;
  const profiles=staff?.length?await db.from("profiles").select("id,display_name").in("id",staff.map(x=>x.user_id)):{data:[]};
- const names=Object.fromEntries((profiles.data||[]).map(x=>[x.id,x.display_name]));
- $("assignField").innerHTML='<option value="">Unassigned</option>'+(staff||[]).map(x=>'<option value="'+esc(x.user_id)+'">'+esc(names[x.user_id]||x.user_id.slice(0,8))+'</option>').join("");
+ const names=Object.fromEntries((profiles.data||[]).map(x=>[x.id,String(x.display_name||"").trim()]));
+ $("assignField").innerHTML='<option value="">Select Field Staff</option>'+(staff||[]).map((x,i)=>'<option value="'+esc(x.user_id)+'">'+esc(names[x.user_id]||("Field Staff "+(i+1)))+'</option>').join("");
+ if(!(staff||[]).length){$("assignField").disabled=true;$("assignField").innerHTML='<option value="">No active Field Staff account — create one first</option>';}
 
  const lookup=$("customerLookup"),suggestions=$("customerSuggestions");
  const lookupWrap=$("existingCustomerLookupWrap");
@@ -296,6 +297,8 @@ async function renderIntake(){
   e.preventDefault();
   try{
    const f=Object.fromEntries(new FormData(e.target));let customerId=f.issue_type==="INSTALL"?null:(f.customer_id||null);
+   if(!f.assigned_to)throw new Error("Ticket တင်ရန် Field Staff တစ်ဦး မဖြစ်မနေ Assign လုပ်ပါ။");
+   if(!(staff||[]).some(x=>x.user_id===f.assigned_to))throw new Error("ရွေးထားသော Field Staff သည် Active ISP Member မဟုတ်ပါ။");
    const selectedPackage=f.issue_type==="INSTALL"?internetPackages.find(p=>p.id===f.internet_package_id):null;
    if(f.issue_type==="INSTALL"&&!selectedPackage)throw new Error("Install အတွက် Internet Package တစ်ခု ရွေးချယ်ပါ။");
    if(["COMPLAIN","RELOCATION"].includes(f.issue_type)&&!customerId)throw new Error("Complain / Relocation အတွက် ရှိပြီးသား Customer ကို ရှာရွေးပါ။");
@@ -309,7 +312,7 @@ async function renderIntake(){
    }
    const packageNote=selectedPackage?"Internet Package: "+selectedPackage.package_name+" ("+selectedPackage.speed_mbps+" Mbps), Monthly: "+money(selectedPackage.monthly_price)+", Installation: "+money(selectedPackage.installation_fee):null;
    const complaintNote=f.issue_type==="COMPLAIN"?"Complaint Reason: "+f.complaint_reason:null;
-   const payload={customer_name:f.customer_name,phone:f.phone||null,issue_type:f.issue_type,priority:f.priority,address:f.address||null,zone:f.zone||null,old_zone:f.issue_type==="RELOCATION"?(f.old_zone||null):null,old_address:f.issue_type==="RELOCATION"?(f.old_address||null):null,notes:[packageNote,complaintNote,f.notes||null].filter(Boolean).join("\\n")||null,internet_package_id:selectedPackage?.id||null,customer_id:customerId,isp_id:state.member.isp_id,assigned_to:f.assigned_to||null,assigned_to_user_id:f.assigned_to||null,status:f.assigned_to?"ASSIGNED":"OPEN"};
+   const payload={customer_name:f.customer_name,phone:f.phone||null,issue_type:f.issue_type,priority:f.priority,address:f.address||null,zone:f.zone||null,old_zone:f.issue_type==="RELOCATION"?(f.old_zone||null):null,old_address:f.issue_type==="RELOCATION"?(f.old_address||null):null,notes:[packageNote,complaintNote,f.notes||null].filter(Boolean).join("\\n")||null,internet_package_id:selectedPackage?.id||null,customer_id:customerId,isp_id:state.member.isp_id,assigned_to:f.assigned_to,assigned_to_user_id:f.assigned_to,status:"ASSIGNED"};
    const {error}=await db.from("tickets").insert(payload);if(error)throw error;
    msg(f.issue_type==="INSTALL"?"Install Ticket ဖန်တီးပြီး Connection အသစ်ကို Customer Database ထဲ ထည့်ပြီးပါပြီ။":"Ticket ဖန်တီးပြီးပါပြီ။","success");e.target.reset();syncTicketTypeFields();
    const fresh=await rows("tickets");draw(fresh);
@@ -328,7 +331,7 @@ async function renderInventory(){
 function inventoryTable(data){return table(["Category","Item","SKU","Stock","Unit","Low Stock"],data.map(i=>`<tr><td>${esc(i.category||"Other")}</td><td>${esc(i.item_name)}</td><td>${esc(i.sku)}</td><td><b>${i.stock_qty}</b></td><td>${esc(i.unit)}</td><td>${i.stock_qty<=i.low_stock_alert?'<span class="pill bad">LOW</span>':"OK"}</td></tr>`).join(""));}
 async function renderField(){
  const allTickets=await rows("tickets");
- const jobs=allTickets.filter(t=>!["COMPLETED","CLOSED","VERIFIED"].includes(String(t.status||"").toUpperCase())&&(t.assigned_to_user_id===state.user.id||t.assigned_to===state.user.id||(!t.assigned_to_user_id&&!t.assigned_to)));
+ const jobs=allTickets.filter(t=>!["COMPLETED","CLOSED","VERIFIED"].includes(String(t.status||"").toUpperCase())&&(t.assigned_to_user_id===state.user.id||t.assigned_to===state.user.id));
  const {data:inv,error:invError}=await db.rpc("field_material_catalog");if(invError)throw invError;
  const jobRows=jobs.map(t=>{
   let action="";
@@ -337,7 +340,7 @@ async function renderField(){
   else if(t.status==="IN_PROGRESS")action='<button onclick="window.openReport(\''+t.id+'\')">Submit Report</button>';
   return '<tr><td>'+esc(t.customer_name)+'</td><td>'+esc(t.issue_type)+'</td><td>'+esc(t.priority||"Normal")+'</td><td>'+esc(t.zone||"")+'<br>'+esc(t.address||"")+'</td><td><span class="pill">'+esc(t.status)+'</span></td><td>'+action+'</td></tr>';
  }).join("");
- $("field").innerHTML='<div class="card"><h3>Field Jobs</h3><div class="small muted">သင့်ထံ Assign လုပ်ထားသော Job နှင့် မည်သူ့ကိုမျှ Assign မလုပ်ရသေးသော Job များသာ ပြထားပါသည်။ Inventory လက်ကျန်ကို မပြသပါ။</div>'+table(["Customer","Type","Priority","Location","Status","Action"],jobRows)+'</div><div id="fieldReportCard" class="card hidden"></div>';
+ $("field").innerHTML='<div class="card"><h3>Field Jobs</h3><div class="small muted">သင့် Account သို့ Assign လုပ်ထားသော Job များကိုသာ ပြသထားပါသည်။ အခြား Field Staff ၏ Ticket များကို မမြင်နိုင်ပါ။</div>'+table(["Customer","Type","Priority","Location","Status","Action"],jobRows)+'</div><div id="fieldReportCard" class="card hidden"></div>';
 
  window.updateFieldStatus=async(id,status)=>{
   try{const {error}=await db.rpc("update_ticket_work_status",{p_ticket_id:id,p_status:status});if(error)throw error;msg(status==="ACKNOWLEDGED"?"Job ကို လက်ခံပြီးပါပြီ။":"လုပ်ငန်းစတင်ပြီးပါပြီ။","success");await renderField();}
