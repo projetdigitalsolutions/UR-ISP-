@@ -224,15 +224,24 @@ async function renderCustomers(){
 }
 function customerTable(data){return table(["ID","Name","Phone","MAC / Serial","Internet Package","Address","Zone","Status"],data.map(c=>`<tr><td>${esc(c.customer_code)}</td><td>${esc(c.full_name)}</td><td>${esc(c.phone)}</td><td>${esc(c.mac_address)}</td><td>${esc(c.plan_name||"-")}</td><td>${esc(c.address)}</td><td>${esc(c.zone)}</td><td>${esc(c.status)}</td></tr>`).join(""));}
 function exportXlsx(data,name){const ws=XLSX.utils.json_to_sheet(data);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Data");XLSX.writeFile(wb,name);}
+async function loadAssignedDisplayNames(data){
+ const ids=[...new Set((data||[]).map(t=>t.assigned_to_user_id||t.assigned_to).filter(v=>v&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)))];
+ state.assignedDisplayNames={};
+ if(!ids.length)return;
+ const {data:profiles,error}=await db.from("profiles").select("id,display_name").in("id",ids);
+ if(error)throw error;
+ state.assignedDisplayNames=Object.fromEntries((profiles||[]).map(p=>[p.id,String(p.display_name||"").trim()]).filter(x=>x[1]));
+}
 async function renderTickets(){
- const data=await rows("tickets");state.tickets=data;
+ const data=await rows("tickets");state.tickets=data;await loadAssignedDisplayNames(data);
  $("tickets").innerHTML=`<div class="card"><h3>Ticket List</h3><div class="toolbar"><input id="ticketSearch" placeholder="Search customer / phone / ticket"><select id="ticketFilter"><option value="">All status</option><option>OPEN</option><option>ASSIGNED</option><option>ACKNOWLEDGED</option><option>IN_PROGRESS</option><option>COMPLETED</option><option>VERIFIED</option><option>REWORK</option><option>CLOSED</option></select><button class="secondary" id="ticketCsv">Export CSV</button></div><div id="ticketTable">${ticketTable(data)}</div></div>`;
  const filter=()=>{const s=$("ticketSearch").value.toLowerCase(),st=$("ticketFilter").value;$("ticketTable").innerHTML=ticketTable(data.filter(t=>(!st||t.status===st)&&JSON.stringify(t).toLowerCase().includes(s)));};
  $("ticketSearch").oninput=filter;$("ticketFilter").onchange=filter;$("ticketCsv").onclick=()=>exportXlsx(data,"UR-ISP-Tickets.xlsx");
 }
-function ticketTable(data){return table(["Customer","Phone","Type","Priority","Status","Assigned","Created"],data.map(t=>`<tr><td>${esc(t.customer_name)}</td><td>${esc(t.phone)}</td><td>${esc(t.issue_type)}</td><td>${esc(t.priority||"Normal")}</td><td><span class="pill">${esc(t.status)}</span></td><td>${esc(t.assigned_to)}</td><td>${new Date(t.created_at).toLocaleString()}</td></tr>`).join(""));}
+function ticketTable(data){return table(["Customer","Phone","Type","Priority","Status","Assigned","Created"],data.map(t=>`<tr><td>${esc(t.customer_name)}</td><td>${esc(t.phone)}</td><td>${esc(t.issue_type)}</td><td>${esc(t.priority||"Normal")}</td><td><span class="pill">${esc(t.status)}</span></td><td>${esc(state.assignedDisplayNames?.[t.assigned_to_user_id||t.assigned_to]|| (t.assigned_to_user_id||t.assigned_to ? "Field Staff" : "Unassigned"))}</td><td>${new Date(t.created_at).toLocaleString()}</td></tr>`).join(""));}
 async function renderIntake(){
- const [customers,packageResult]=await Promise.all([rows("customers"),db.from("internet_packages").select("id,package_name,speed_mbps,monthly_price,installation_fee").eq("isp_id",state.member.isp_id).eq("is_active",true).order("speed_mbps")]);
+ const [customers,packageResult,ticketRows]=await Promise.all([rows("customers"),db.from("internet_packages").select("id,package_name,speed_mbps,monthly_price,installation_fee").eq("isp_id",state.member.isp_id).eq("is_active",true).order("speed_mbps"),rows("tickets")]);
+ await loadAssignedDisplayNames(ticketRows);
  if(packageResult.error)throw packageResult.error;
  const internetPackages=packageResult.data||[];
  $("intake").innerHTML=
