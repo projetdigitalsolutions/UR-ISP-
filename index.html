@@ -223,15 +223,16 @@ async function renderIntake(){
  const internetPackages=packageResult.data||[];
  $("intake").innerHTML=
  '<div class="card"><h3>Intake Desk · Complaint / Install / Relocation</h3><form id="ticketForm" class="formgrid">'+
- '<div style="position:relative;grid-column:1/-1"><label>Find Existing Customer (ID / Name / Phone / MAC)</label><input id="customerLookup" autocomplete="off" placeholder="Customer ID, name, phone or MAC ရိုက်ရှာပါ"><div id="customerSuggestions" class="card hidden" style="position:absolute;z-index:20;top:100%;left:0;right:0;max-height:260px;overflow:auto;padding:8px;margin:4px 0"></div><div class="small muted">Customer ရှိပြီးသားဆို ရှာပြီးရွေးပါ။ Install အတွက် Customer အသစ်လည်း ဖန်တီးနိုင်ပါတယ်။</div></div>'+
+ '<div id="existingCustomerLookupWrap" style="position:relative;grid-column:1/-1"><label>Find Existing Customer (ID / Name / Phone / MAC)</label><input id="customerLookup" autocomplete="off" placeholder="Customer ID, name, phone or MAC ရိုက်ရှာပါ"><div id="customerSuggestions" class="card hidden" style="position:absolute;z-index:20;top:100%;left:0;right:0;max-height:260px;overflow:auto;padding:8px;margin:4px 0"></div><div class="small muted">Complain / Relocation အတွက်သာ Customer အဟောင်းကို ရှာရွေးပါ။ Install တိုင်းကို Connection အသစ်အဖြစ် သီးခြားဖန်တီးပါမယ်။</div></div>'+
  '<input type="hidden" name="customer_id" id="ticketCustomerId">'+
  '<div><label>Customer Name</label><input name="customer_name" id="ticketCustomerName" required></div>'+
  '<div><label>Phone</label><input name="phone" id="ticketPhone"></div>'+
  '<div><label>Ticket Type</label><select name="issue_type" id="ticketType"><option value="INSTALL">Install</option><option value="COMPLAIN">Complain</option><option value="RELOCATION">Relocation</option></select></div>'+
  '<div id="installPackageWrap"><label>Internet Package *</label><select name="internet_package_id" id="installPackage" required><option value="">Select Internet Package</option>'+internetPackages.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.package_name)+' · '+esc(p.speed_mbps)+' Mbps · '+money(p.monthly_price)+' / month</option>').join("")+'</select><div class="small muted">Package ကို ISP Admin က သတ်မှတ်ထားသော စာရင်းမှ ရွေးပါ။</div></div>'+
  '<div><label>Priority</label><select name="priority"><option>Normal</option><option>High</option><option>Urgent</option></select></div>'+
- '<div><label>New Address</label><input name="address" id="ticketAddress"></div>'+
+ '<div><label>New Address <span id="newAddressRequiredMark" class="muted"></span></label><input name="address" id="ticketAddress"></div>'+
  '<div><label>New Ward / Zone</label><input name="zone" id="ticketZone"></div>'+
+ '<div id="complaintReasonWrap" style="display:none"><label>Complaint Reason *</label><select name="complaint_reason" id="complaintReason"><option value="">Select Complaint Reason</option><option value="LOS">LOS</option><option value="ONU No Power">ONU No Power</option><option value="Fiber Issues">Fiber Issues</option></select></div>'+ 
  '<div id="oldLocationWrap" style="display:none"><div><label>Old Ward / Zone (Relocation)</label><input name="old_zone" id="ticketOldZone"></div>'+
  '<div><label>Old Address (Relocation)</label><input name="old_address" id="ticketOldAddress"></div></div>'+
  '<div><label>Assign Field Staff</label><select name="assigned_to" id="assignField"><option value="">Unassigned</option></select></div>'+
@@ -246,11 +247,31 @@ async function renderIntake(){
  $("assignField").innerHTML='<option value="">Unassigned</option>'+(staff||[]).map(x=>'<option value="'+esc(x.user_id)+'">'+esc(names[x.user_id]||x.user_id.slice(0,8))+'</option>').join("");
 
  const lookup=$("customerLookup"),suggestions=$("customerSuggestions");
+ const lookupWrap=$("existingCustomerLookupWrap");
  const packageSelect=$("installPackage"),packageWrap=$("installPackageWrap"),typeSelect=$("ticketType");
  const oldLocationWrap=$("oldLocationWrap"),oldZoneInput=$("ticketOldZone"),oldAddressInput=$("ticketOldAddress");
- const syncPackageField=()=>{const show=typeSelect.value==="INSTALL";packageWrap.style.display=show?"":"none";packageSelect.required=show;};
- const syncRelocationFields=()=>{const show=typeSelect.value==="RELOCATION";oldLocationWrap.style.display=show?"":"none";oldZoneInput.required=show;oldAddressInput.required=show;};
- typeSelect.addEventListener("change",()=>{syncPackageField();syncRelocationFields();});syncPackageField();syncRelocationFields();
+ const complaintReasonWrap=$("complaintReasonWrap"),complaintReason=$("complaintReason");
+ const newAddress=$("ticketAddress");
+ const syncTicketTypeFields=()=>{
+  const type=typeSelect.value,install=type==="INSTALL",complain=type==="COMPLAIN",relocation=type==="RELOCATION";
+  lookupWrap.style.display=install?"none":"";
+  packageWrap.style.display=install?"":"none";packageSelect.required=install;
+  complaintReasonWrap.style.display=complain?"":"none";complaintReason.required=complain;
+  oldLocationWrap.style.display=relocation?"":"none";oldZoneInput.required=relocation;oldAddressInput.required=relocation;
+  newAddress.required=relocation;
+  if(install){
+   $("ticketCustomerId").value="";lookup.value="";suggestions.classList.add("hidden");
+   $("ticketCustomerName").value="";$("ticketPhone").value="";
+   $("ticketAddress").value="";$("ticketZone").value="";
+  }else{
+   $("ticketCustomerId").value="";lookup.value="";
+   $("ticketCustomerName").value="";$("ticketPhone").value="";
+   $("ticketAddress").value="";$("ticketZone").value="";
+   $("ticketOldAddress").value="";$("ticketOldZone").value="";
+  }
+  complaintReason.value="";
+ };
+ typeSelect.addEventListener("change",syncTicketTypeFields);syncTicketTypeFields();
  if(!internetPackages.length){packageSelect.disabled=true;packageSelect.innerHTML='<option value="">No active Internet Packages — contact ISP Admin</option>';}
  const chooseCustomer=c=>{
   $("ticketCustomerId").value=c.id;lookup.value=c.customer_code+" · "+c.full_name;
@@ -274,28 +295,23 @@ async function renderIntake(){
  $("ticketForm").onsubmit=async e=>{
   e.preventDefault();
   try{
-   const f=Object.fromEntries(new FormData(e.target));let customerId=f.customer_id||null;
+   const f=Object.fromEntries(new FormData(e.target));let customerId=f.issue_type==="INSTALL"?null:(f.customer_id||null);
    const selectedPackage=f.issue_type==="INSTALL"?internetPackages.find(p=>p.id===f.internet_package_id):null;
    if(f.issue_type==="INSTALL"&&!selectedPackage)throw new Error("Install အတွက် Internet Package တစ်ခု ရွေးချယ်ပါ။");
    if(["COMPLAIN","RELOCATION"].includes(f.issue_type)&&!customerId)throw new Error("Complain / Relocation အတွက် ရှိပြီးသား Customer ကို ရှာရွေးပါ။");
-   if(f.issue_type==="RELOCATION"&&(!f.old_zone||!f.old_address))throw new Error("Relocation အတွက် Customer ၏ မူလ Ward နှင့် Address လိုအပ်ပါသည်။");
-   if(!customerId){
+   if(f.issue_type==="COMPLAIN"&&!f.complaint_reason)throw new Error("Complain အတွက် LOS / ONU No Power / Fiber Issues ထဲမှ အကြောင်းအရာတစ်ခု မဖြစ်မနေ ရွေးပါ။");
+   if(f.issue_type==="RELOCATION"&&!String(f.address||"").trim())throw new Error("Relocation အတွက် New Address မဖြစ်မနေ ဖြည့်ပါ။");
+   if(f.issue_type==="RELOCATION"&&(!f.old_zone||!f.old_address))throw new Error("Relocation အတွက် Old Ward နှင့် Old Address လိုအပ်ပါသည်။");
+   if(f.issue_type==="INSTALL"||!customerId){
     const code="NEW-"+Date.now();
     const {data:newCustomer,error:customerError}=await db.from("customers").insert({isp_id:state.member.isp_id,customer_code:code,full_name:f.customer_name,phone:f.phone||null,address:f.address||null,zone:f.zone||null,plan_name:selectedPackage?selectedPackage.package_name+" ("+selectedPackage.speed_mbps+" Mbps)":null,internet_package_id:selectedPackage?.id||null,status:"ACTIVE"}).select("id").single();
     if(customerError)throw customerError;customerId=newCustomer.id;
    }
-   if(customerId&&selectedPackage&&state.member.role==="admin"){const {error:packageAssignError}=await db.from("customers").update({plan_name:selectedPackage.package_name+" ("+selectedPackage.speed_mbps+" Mbps)",internet_package_id:selectedPackage.id}).eq("id",customerId).eq("isp_id",state.member.isp_id);if(packageAssignError)throw packageAssignError;}
    const packageNote=selectedPackage?"Internet Package: "+selectedPackage.package_name+" ("+selectedPackage.speed_mbps+" Mbps), Monthly: "+money(selectedPackage.monthly_price)+", Installation: "+money(selectedPackage.installation_fee):null;
-   const payload={customer_name:f.customer_name,phone:f.phone||null,issue_type:f.issue_type,priority:f.priority,address:f.address||null,zone:f.zone||null,old_zone:f.issue_type==="RELOCATION"?(f.old_zone||null):null,old_address:f.issue_type==="RELOCATION"?(f.old_address||null):null,notes:[packageNote,f.notes||null].filter(Boolean).join("\\n")||null,internet_package_id:selectedPackage?.id||null,customer_id:customerId,isp_id:state.member.isp_id,assigned_to:f.assigned_to||null,assigned_to_user_id:f.assigned_to||null,status:f.assigned_to?"ASSIGNED":"OPEN"};
+   const complaintNote=f.issue_type==="COMPLAIN"?"Complaint Reason: "+f.complaint_reason:null;
+   const payload={customer_name:f.customer_name,phone:f.phone||null,issue_type:f.issue_type,priority:f.priority,address:f.address||null,zone:f.zone||null,old_zone:f.issue_type==="RELOCATION"?(f.old_zone||null):null,old_address:f.issue_type==="RELOCATION"?(f.old_address||null):null,notes:[packageNote,complaintNote,f.notes||null].filter(Boolean).join("\\n")||null,internet_package_id:selectedPackage?.id||null,customer_id:customerId,isp_id:state.member.isp_id,assigned_to:f.assigned_to||null,assigned_to_user_id:f.assigned_to||null,status:f.assigned_to?"ASSIGNED":"OPEN"};
    const {error}=await db.from("tickets").insert(payload);if(error)throw error;
-   if(f.issue_type==="INSTALL"&&customerId){
-    const {error:syncError}=await db.rpc("sync_install_customer",{
-     p_customer_id:customerId,p_isp_id:state.member.isp_id,p_full_name:f.customer_name,
-     p_phone:f.phone||null,p_address:f.address||null,p_zone:f.zone||null,p_package_id:selectedPackage.id
-    });
-    if(syncError)throw syncError;
-   }
-   msg("Ticket ဖန်တီးပြီးပါပြီ။ Customer Database ကိုလည်း Update လုပ်ပြီးပါပြီ။","success");e.target.reset();
+   msg(f.issue_type==="INSTALL"?"Install Ticket ဖန်တီးပြီး Connection အသစ်ကို Customer Database ထဲ ထည့်ပြီးပါပြီ။":"Ticket ဖန်တီးပြီးပါပြီ။","success");e.target.reset();syncTicketTypeFields();
    const fresh=await rows("tickets");draw(fresh);
   }catch(err){msg(await readableError(err),"error");}
  };
