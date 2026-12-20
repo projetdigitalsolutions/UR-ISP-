@@ -240,8 +240,8 @@ async function renderTickets(){
 }
 function ticketTable(data){return table(["Customer","Phone","Type","Priority","Status","Assigned","Created"],data.map(t=>`<tr><td>${esc(t.customer_name)}</td><td>${esc(t.phone)}</td><td>${esc(t.issue_type)}</td><td>${esc(t.priority||"Normal")}</td><td><span class="pill">${esc(t.status)}</span></td><td>${esc(state.assignedDisplayNames?.[t.assigned_to_user_id||t.assigned_to]|| (t.assigned_to_user_id||t.assigned_to ? "Field Staff" : "Unassigned"))}</td><td>${new Date(t.created_at).toLocaleString()}</td></tr>`).join(""));}
 async function renderIntake(){
- const [customers,packageResult,ticketRows]=await Promise.all([rows("customers"),db.from("internet_packages").select("id,package_name,speed_mbps,monthly_price,installation_fee").eq("isp_id",state.member.isp_id).eq("is_active",true).order("speed_mbps"),rows("tickets")]);
- await loadAssignedDisplayNames(ticketRows);
+ const [customers,packageResult,assignedTicketRows]=await Promise.all([rows("customers"),db.from("internet_packages").select("id,package_name,speed_mbps,monthly_price,installation_fee").eq("isp_id",state.member.isp_id).eq("is_active",true).order("speed_mbps"),rows("tickets")]);
+ await loadAssignedDisplayNames(assignedTicketRows);
  if(packageResult.error)throw packageResult.error;
  const internetPackages=packageResult.data||[];
  $("intake").innerHTML=
