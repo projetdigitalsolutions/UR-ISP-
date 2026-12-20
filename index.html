@@ -276,7 +276,7 @@ async function renderIntake(){
  const chooseCustomer=c=>{
   $("ticketCustomerId").value=c.id;lookup.value=c.customer_code+" · "+c.full_name;
   $("ticketCustomerName").value=c.full_name||"";$("ticketPhone").value=c.phone||"";
-  $("ticketAddress").value=c.address||"";$("ticketZone").value=c.zone||"";
+  $("ticketAddress").value=typeSelect.value==="RELOCATION"?"":(c.address||"");$("ticketZone").value=typeSelect.value==="RELOCATION"?"":(c.zone||"");
   $("ticketOldAddress").value=c.address||"";$("ticketOldZone").value=c.zone||"";
   suggestions.classList.add("hidden");
  };
