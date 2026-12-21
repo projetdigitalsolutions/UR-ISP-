@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - version.json
   workflow_dispatch:
 
 permissions:
@@ -30,35 +32,20 @@ jobs:
           python - <<'PY'
           import json, os
           from datetime import datetime, timezone
-          sha = os.environ["BUILD_SHA"]
-          path = "index.html"
-          with open(path, encoding="utf-8") as f:
-              html = f.read()
-          import re
-          html, count = re.subn(
-              r'(<meta name="app-build" content=")[^"]*(">)',
-              rf'\g<1>{sha}\g<2>',
-              html,
-              count=1
-          )
-          if count != 1:
-              raise SystemExit("app-build meta tag not found exactly once")
-          with open(path, "w", encoding="utf-8") as f:
-              f.write(html)
           version = {
-              "version": sha,
+              "version": os.environ["BUILD_SHA"],
               "updated_at": datetime.now(timezone.utc).isoformat()
           }
           with open("version.json", "w", encoding="utf-8") as f:
               json.dump(version, f, ensure_ascii=False, indent=2)
-              f.write("\n")
+              f.write("\\n")
           PY
 
       - name: Commit version metadata
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add index.html version.json
+          git add version.json
           if git diff --cached --quiet; then
             echo "Version metadata is already current."
             exit 0
