@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="my">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#123b78"><meta name="description" content="UR-ISP ISP operations portal"><link rel="manifest" href="./manifest.webmanifest">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#123b78"><meta name="description" content="UR-ISP ISP operations portal"><meta name="app-build" content="bootstrap"><link rel="manifest" href="./manifest.webmanifest">
 <title>UR-ISP Portal</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -75,10 +75,21 @@ tr:hover td{background:#f9fbfe}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important;animation:none!important}}
 
+
+/* Safe update notice: never reload a working session automatically */
+#appUpdateNotice{display:none;position:sticky;top:56px;z-index:29;margin:0;padding:10px 16px;background:#fff4d6;border-bottom:1px solid #e7c66f;color:#684900;box-shadow:0 2px 8px #0000000d}
+#appUpdateNotice.show{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
+#appUpdateNotice button{padding:7px 12px;font-size:12px}
+#appUpdateNotice .update-copy{font-size:13px}
 </style>
 </head>
 <body>
 <header class="appbar"><div class="appbar-brand-wrap"><img class="ur-logo" src="./assets/ur-isp-logo.svg" alt="UR ISP"><div class="appbar-brand">UR-ISP PORTAL <span class="appbar-hint">• App</span></div></div><div style="display:flex;gap:8px;align-items:center"><button id="returnOwnerBtn" type="button" class="secondary" hidden>↩ Return to Owner Portal</button><button id="installAppBtn" type="button" hidden>Install App</button></div></header>
+<div id="appUpdateNotice" role="status" aria-live="polite">
+ <span class="update-copy">UR ISP Portal ဗားရှင်းအသစ် ရှိနေပါပြီ။ လက်ရှိလုပ်ဆောင်မှုကို အရင်သိမ်းပြီးမှ Update လုပ်ပါ။</span>
+ <button id="applyAppUpdate" type="button">သိမ်းပြီး Update လုပ်မယ်</button>
+ <button id="laterAppUpdate" type="button" class="secondary">နောက်မှ</button>
+</div>
 <div id="loginView" class="login">
   <img class="ur-logo" src="./assets/ur-isp-logo.svg" alt="UR ISP"><h1>UR-ISP Portal</h1><div class="muted">ISP Operations & Customer Support</div>
   <div id="loginMessage" class="notice hidden"></div>
@@ -120,6 +131,33 @@ window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();def
 installButton.addEventListener("click",async()=>{if(!deferredInstallPrompt)return;deferredInstallPrompt.prompt();await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;installButton.hidden=true;});
 window.addEventListener("appinstalled",()=>{installButton.hidden=true;});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("Service worker registration failed",error)));}
+
+// Safe application update monitor. It only notifies; it never reloads automatically.
+(async()=>{
+ const buildTag=document.querySelector('meta[name="app-build"]');
+ const currentBuild=buildTag?.content||"bootstrap";
+ let latestBuild=currentBuild;
+ const notice=document.getElementById("appUpdateNotice");
+ const fetchBuild=async()=>{
+  try{
+   const response=await fetch("./version.json?check="+Date.now(),{cache:"no-store",headers:{"Cache-Control":"no-cache"}});
+   if(!response.ok)return;
+   const data=await response.json();
+   if(data?.version&&data.version!==currentBuild){
+    latestBuild=data.version;
+    notice?.classList.add("show");
+   }
+  }catch(error){console.warn("App version check unavailable",error);}
+ };
+ document.getElementById("applyAppUpdate")?.addEventListener("click",()=>{
+  if(!confirm("လက်ရှိ Form / Ticket / Payment လုပ်ဆောင်မှုများကို Save လုပ်ပြီးပြီလား? Save မလုပ်ရသေးပါက Cancel နှိပ်ပါ။ Save ပြီးမှ OK နှိပ်၍ Update လုပ်ပါ။"))return;
+  location.reload();
+ });
+ document.getElementById("laterAppUpdate")?.addEventListener("click",()=>notice?.classList.remove("show"));
+ await fetchBuild();
+ window.setInterval(fetchBuild,60000);
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)fetchBuild();});
+})();
 (() => {
 const SUPABASE_URL="https://tnwpqqaqngeaijxzrdvo.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_yXAWmKTLZCAmsMc0GGpNrA_E0N0hvRp";
