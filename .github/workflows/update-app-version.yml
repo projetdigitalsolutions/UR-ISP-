@@ -1,0 +1,67 @@
+name: Update UR ISP app version
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ur-isp-version-update
+  cancel-in-progress: false
+
+jobs:
+  publish-version:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish build identifier
+        env:
+          BUILD_SHA: ${{ github.sha }}
+        run: |
+          python - <<'PY'
+          import json, os
+          from datetime import datetime, timezone
+          sha = os.environ["BUILD_SHA"]
+          path = "index.html"
+          with open(path, encoding="utf-8") as f:
+              html = f.read()
+          import re
+          html, count = re.subn(
+              r'(<meta name="app-build" content=")[^"]*(">)',
+              rf'\g<1>{sha}\g<2>',
+              html,
+              count=1
+          )
+          if count != 1:
+              raise SystemExit("app-build meta tag not found exactly once")
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(html)
+          version = {
+              "version": sha,
+              "updated_at": datetime.now(timezone.utc).isoformat()
+          }
+          with open("version.json", "w", encoding="utf-8") as f:
+              json.dump(version, f, ensure_ascii=False, indent=2)
+              f.write("\n")
+          PY
+
+      - name: Commit version metadata
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html version.json
+          if git diff --cached --quiet; then
+            echo "Version metadata is already current."
+            exit 0
+          fi
+          git commit -m "chore: publish app version [skip ci]"
+          git push origin HEAD:main
