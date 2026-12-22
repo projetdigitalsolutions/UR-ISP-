@@ -539,17 +539,19 @@ async function renderOwner(){
  <div class="card"><h3>Pending Payments</h3>${table(["ISP","Amount","Reference","Status","Date"],pays.data.map(p=>`<tr><td>${esc(p.isp_id)}</td><td>${money(p.amount)}</td><td>${esc(p.payment_reference)}</td><td>${esc(p.status)}</td><td>${new Date(p.created_at).toLocaleDateString()}</td></tr>`).join(""))}</div>`;
  const {data:adminList,error:adminListError}=await db.functions.invoke("manage-isp-users",{body:{action:"list_isp_admins"}});
  if(adminListError)throw new Error(await readableError(adminListError));if(adminList?.error)throw new Error(adminList.error);
- $("ownerAdminAccounts").innerHTML=table(["ISP","Admin Email","Display Name","Status","Action"],(adminList.clients||[]).flatMap(c=>(c.admins||[]).map(a=>`<tr><td>${esc(c.isp_name)}<br><span class="small">${esc(c.isp_id)}</span></td><td>${esc(a.email)}</td><td>${esc(a.display_name)}</td><td>${a.is_active?"Active":"Removed / Disabled"}</td><td><div class="actions"><button ${a.is_active?"":"disabled"} onclick="window.loginAsIspAdmin('${esc(c.isp_id)}','${esc(a.user_id)}','${esc(c.isp_name)}','${esc(a.display_name)}')">Login as Admin</button><button class="secondary" onclick="window.resetOwnerAdminPassword('${esc(c.isp_id)}','${esc(a.user_id)}','${esc(a.email)}')" ${a.is_active?"":"disabled"}>Reset Password</button><button class="secondary" onclick="window.changeOwnerAdminEmail('${esc(c.isp_id)}','${esc(a.user_id)}','${esc(a.email)}')" ${a.is_active?"":"disabled"}>Change Email</button><button class="danger" onclick="window.removeIspAdmin('${esc(c.isp_id)}','${esc(a.user_id)}','${esc(c.isp_name)}','${esc(a.email)}')" ${a.is_active?"":"disabled"}>Remove Admin</button></div></td></tr>`)).join(""));
+ $("ownerAdminAccounts").innerHTML=table(["ISP","Admin Email","Display Name","Status","Action"],(adminList.clients||[]).flatMap(c=>(c.admins||[]).map(a=>`<tr><td>${esc(c.isp_name)}<br><span class="small">${esc(c.isp_id)}</span></td><td>${esc(a.email)}</td><td>${esc(a.display_name)}</td><td>${a.is_active?"Active":"Removed / Disabled"}</td><td><div class="actions"><button ${a.is_active?"":"disabled"} onclick="window.loginAsIspAdmin('${esc(c.isp_id)}','${esc(a.user_id)}','${esc(c.isp_name)}','${esc(a.display_name)}')">Login as Admin</button><button class="secondary" onclick="window.resetOwnerAdminPassword('${esc(c.isp_id)}','${esc(a.user_id)}','${esc(a.email)}')" ${a.is_active?"":"disabled"}>Reset Password</button><button class="secondary" onclick="window.changeOwnerAdminEmail('${esc(c.isp_id)}','${esc(a.user_id)}','${esc(a.email)}')" ${a.is_active?"":"disabled"}>Change Email</button><button type="button" class="danger" data-remove-admin-isp="${esc(c.isp_id)}" data-remove-admin-user="${esc(a.user_id)}" data-remove-admin-name="${esc(c.isp_name)}" data-remove-admin-email="${esc(a.email)}" ${a.is_active?"":"disabled"}>Remove Admin</button></div></td></tr>`)).join(""));
  window.removeIspAdmin=async(ispId,userId,ispName,email)=>{
-  if(!state.owner){msg("Platform Owner သာ အသုံးပြုနိုင်ပါသည်။","error");return;}
-  if(!confirm(ispName+" ("+ispId+") ရဲ့ Admin အကောင့် "+email+" ကို ဖယ်ရှားမှာ သေချာပါသလား?\n\nဒီအကောင့် Login ဝင်လို့မရတော့ပါ။ Admin membership ကို inactive လုပ်ပြီး audit/history မပျက်အောင် ထိန်းသိမ်းပါမယ်။"))return;
+  if(!state.owner){msg("Platform Owner session မတွေ့ပါ။ Owner Portal ကို ပြန်ဝင်ပါ။","error");return;}
+  if(!window.confirm(ispName+" ("+ispId+") ရဲ့ Admin အကောင့် "+email+" ကို ဖယ်ရှားမှာ သေချာပါသလား?\n\nLogin ပိတ်ပြီး Membership ကို Inactive ပြောင်းပါမယ်။ History မဖျက်ပါ။"))return;
+  msg("Admin ဖယ်ရှားနေပါသည်... ခဏစောင့်ပါ။","");
   try{
    const {data,error}=await db.functions.invoke("manage-isp-users",{body:{action:"remove_isp_admin",isp_id:ispId,user_id:userId}});
    if(error)throw new Error(await readableError(error));if(data?.error)throw new Error(data.error);
    msg("ISP Admin အကောင့်ကို ဖယ်ရှားပြီး Login ပိတ်ထားပါပြီ။ History နှင့် Audit မှတ်တမ်းများကို ထိန်းသိမ်းထားပါတယ်။","success");
    await renderOwner();
-  }catch(err){msg(await readableError(err),"error");}
+  }catch(err){msg("Admin ဖယ်ရှားမရပါ: "+await readableError(err),"error");}
  };
+ document.getElementById("ownerAdminAccounts")?.addEventListener("click",e=>{const b=e.target.closest("[data-remove-admin-isp]");if(!b)return;e.preventDefault();window.removeIspAdmin(b.dataset.removeAdminIsp,b.dataset.removeAdminUser,b.dataset.removeAdminName,b.dataset.removeAdminEmail);});
  window.loginAsIspAdmin=async(ispId,userId,ispName,adminName)=>{
   if(!state.owner){msg("Platform Owner သာ အသုံးပြုနိုင်ပါသည်။","error");return;}
   if(sessionStorage.getItem(IMPERSONATION_KEY)){msg("Admin အကောင့်ထဲတွင် ရှိနေပြီးဖြစ်သည်။ အရင် Owner Portal သို့ ပြန်သွားပါ။","error");return;}
