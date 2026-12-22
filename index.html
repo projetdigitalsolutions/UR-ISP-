@@ -374,7 +374,7 @@ async function renderIntake(){
  draw(ticketRows);
  $("intakeSearch").oninput=e=>draw(ticketRows.filter(x=>JSON.stringify(x).toLowerCase().includes(e.target.value.toLowerCase())));
  $("ticketForm").onsubmit=async e=>{
-  e.preventDefault();
+  e.preventDefault();const submitBtn=e.submitter||e.target.querySelector('button[type="submit"]');if(submitBtn?.disabled)return;if(submitBtn){submitBtn.disabled=true;submitBtn.textContent="Saving...";}
   try{
    const f=Object.fromEntries(new FormData(e.target));let customerId=f.issue_type==="INSTALL"?null:(f.customer_id||null);
    if(!f.assigned_to)throw new Error("Ticket တင်ရန် Field Staff တစ်ဦး မဖြစ်မနေ Assign လုပ်ပါ။");
@@ -400,7 +400,7 @@ async function renderIntake(){
    msg(f.issue_type==="INSTALL"?"Install Ticket ဖန်တီးပြီး Customer ID "+(generatedCustomerCode||"")+" နှင့် Unpaid Invoice "+(createdInvoice?.invoice_no||"")+" အလိုအလျောက် ထုတ်ပေးပြီးပါပြီ။":"Ticket ဖန်တီးပြီးပါပြီ။","success");
    if(createdInvoice){const open=document.createElement("button");open.type="button";open.className="secondary";open.style.marginLeft="10px";open.textContent="View / Print Invoice";open.onclick=async()=>{const popup=window.open("about:blank","_blank");if(!popup){msg("Popup ကို Allow လုပ်ပြီး ထပ်နှိပ်ပါ။","error");return;}try{await renderFinance();await window.printFinanceInvoice(createdInvoice.id,popup);}catch(err){popup.close();msg(await readableError(err),"error");}};$("globalMessage").appendChild(open);}
    e.target.reset();syncTicketTypeFields();const fresh=await rows("tickets");draw(fresh);
-  }catch(err){msg(await readableError(err),"error");}
+  }catch(err){msg(await readableError(err),"error");}finally{if(submitBtn){submitBtn.disabled=false;submitBtn.textContent="Create Ticket";}}
  };
 }
 
