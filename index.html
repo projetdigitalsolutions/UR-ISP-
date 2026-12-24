@@ -539,8 +539,7 @@ const OWNER_BACKUP_TABLES=[
  ["credit_wallets","Credit Wallets"],["credit_transactions","Credit Transactions"],["owner_impersonation_logs","Owner Impersonation"],["audit_logs","Audit Logs"]
 ];
 async function ownerFetchAll(table,ispId){
- const out=[];for(let from=0;from<1000000;from+=1000){let q=db.from(table).select("*");if(table==="clients")q=q.eq("isp_id",ispId);else q=q.eq("isp_id",ispId);const {data,error}=await q.range(from,from+999);if(error)throw new Error(table+": "+await readableError(error));const rows=data||[];out.push(...rows);if(rows.length<1000)break;}
- if(table==="users")return out.map(({auth_key,...row})=>row);
+ const out=[];for(let from=0;from<1000000;from+=1000){let q=db.from(table).select(table==="users"?"id,isp_id,username,role,is_active,created_at":"*");q=q.eq("isp_id",ispId);const {data,error}=await q.range(from,from+999);if(error)throw new Error(table+": "+await readableError(error));const rows=data||[];out.push(...rows);if(rows.length<1000)break;}
  return out;
 }
 async function ownerListBucketFiles(bucket,ispId){
