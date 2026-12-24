@@ -458,7 +458,7 @@ async function renderField(){
    '<div><label>Rx Optical Power (dBm) *</label><input name="rx_power_dbm" type="number" step="0.01" min="-27" max="-8" required></div>'+
    '<div><label>Drop Cable (Meter)'+(isInstall?' *':'')+'</label><input name="drop_cable_m" type="number" step="0.1" min="0" '+(isInstall?'required':'')+'></div>'+
    '<div><label>Fast Connector Qty</label><input name="fast_conn_qty" type="number" min="0" step="1" value="0"></div>'+
-   '<div><label>PPPoE Username / Install User ID'+(isInstall?' *':'')+'</label><select name="install_user_id_mode" class="install-id-mode"><option value="">ပုံမှန် PPPoE ID</option><option value="__NO_PPPOE_ID__">ID အလွတ် (No PPPoE ID)</option></select><input name="install_user_id" placeholder="PPPoE Username ထည့်ပါ" '+(isInstall?'required':'')+'></div>'+
+   '<div><label>PPPoE Username / Install User ID'+(isInstall?' *':'')+'</label><select name="install_user_id_mode" class="install-id-mode"><option value="">PPPoE ID အသစ်ရိုက်ထည့်မည်</option></select><input name="install_user_id" placeholder="PPPoE Username ထည့်ပါ" '+(isInstall?'required':'')+'></div>'+
    '<div><label>WAN Access'+(isInstall?' *':'')+'</label><select name="wan_access"><option value="">Select</option><option>On</option><option>Off</option></select></div>'+
    '<div><label>Root Cause / Repair Cause</label><input name="root_cause" '+(!isInstall?'required':'')+'></div>'+
    '<div style="grid-column:1/-1"><label>Work Result / Remarks *</label><textarea name="report_text" rows="3" required></textarea></div>'+
@@ -467,7 +467,7 @@ async function renderField(){
    '<div style="grid-column:1/-1"><button>Submit Completion Report</button></div></form>';
   const installIdMode=$("fieldReportForm").elements.install_user_id_mode;
   const installIdInput=$("fieldReportForm").elements.install_user_id;
-  installIdMode.innerHTML='<option value="">ID အသစ်ရိုက်ထည့်မည်</option><option value="__NO_PPPOE_ID__">ID အလွတ် (No PPPoE ID)</option>';
+  installIdMode.innerHTML='<option value="">PPPoE ID အသစ်ရိုက်ထည့်မည်</option>';
   if(isInstall){
    const {data:allAccounts,error:accountError}=await db.from("pppoe_accounts").select("id,username").eq("isp_id",state.member.isp_id).order("username");
    if(accountError)throw accountError;
@@ -483,11 +483,10 @@ async function renderField(){
    if(!available.length)installIdMode.innerHTML+='<option value="" disabled>လက်ရှိ ပြန်သုံးနိုင်သော PPPoE ID မရှိပါ</option>';
   }
   installIdMode.onchange=()=>{
-   const v=installIdMode.value,blank=v==="__NO_PPPOE_ID__",existing=!!v&&!blank;
-   installIdInput.disabled=blank||existing;
-   installIdInput.required=isInstall&&!blank&&!existing;
-   if(blank||existing)installIdInput.value=existing?v:"";
-   else installIdInput.value="";
+   const existing=!!installIdMode.value;
+   installIdInput.disabled=existing;
+   installIdInput.required=isInstall&&!existing;
+   installIdInput.value=existing?installIdMode.value:"";
   };
   const addMaterial=()=>{
    if(!inv?.length){msg("Inventory material မရှိသေးပါ။ Admin ထံ ဆက်သွယ်ပါ။","error");return;}
@@ -514,7 +513,7 @@ async function renderField(){
      const {error:uploadError}=await db.storage.from("report-photos").upload(photoPath,photo,{upsert:false,contentType:photo.type});
      if(uploadError)throw uploadError;
     }
-    const report={report_text:f.report_text,ont_sn_mac:f.ont_sn_mac||"",splitter_port:f.splitter_port||"",rx_power_dbm:f.rx_power_dbm,drop_cable_m:f.drop_cable_m||"",fast_conn_qty:f.fast_conn_qty||0,install_user_id:f.install_user_id_mode==="__NO_PPPOE_ID__"?"__NO_PPPOE_ID__":(f.install_user_id_mode||f.install_user_id||""),wan_access:f.wan_access||"",root_cause:f.root_cause||"",remarks:f.report_text,photo_url:photoPath};
+    const report={report_text:f.report_text,ont_sn_mac:f.ont_sn_mac||"",splitter_port:f.splitter_port||"",rx_power_dbm:f.rx_power_dbm,drop_cable_m:f.drop_cable_m||"",fast_conn_qty:f.fast_conn_qty||0,install_user_id:(f.install_user_id_mode||f.install_user_id||"").trim(),wan_access:f.wan_access||"",root_cause:f.root_cause||"",remarks:f.report_text,photo_url:photoPath};
     const {error}=await db.rpc("submit_technical_completion_report",{p_ticket_id:id,p_report:report,p_materials:materials});
     if(error){if(photoPath)await db.storage.from("report-photos").remove([photoPath]);throw error;}
     msg("Completion Report တင်ပြီးပါပြီ။ Admin Verification စောင့်ဆိုင်းနေပါသည်။","success");await renderField();
