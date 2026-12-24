@@ -505,8 +505,9 @@ async function renderField(){
    const released=available.filter(a=>releasedIds.has(a.id));
    const unused=available.filter(a=>!releasedIds.has(a.id));
    // Detect gaps inside an established sequential PPPoE username range.
-   // Missing IDs are offered as reusable/terminated IDs and are created in
-   // pppoe_accounts only when an Admin approves the new installation report.
+   // A missing ID is NOT proof of termination: it may belong to a Free User,
+   // a reserved account, or an unimported customer. Keep it pending review.
+
    const knownNames=new Set((allAccounts||[]).map(a=>String(a.username||"").trim().toLowerCase()));
    const sequenceGroups=new Map();
    (allAccounts||[]).forEach(a=>{
@@ -518,7 +519,7 @@ async function renderField(){
     if(!sequenceGroups.has(key))sequenceGroups.set(key,{nums:[],width:m[2].length});
     const g=sequenceGroups.get(key);g.nums.push(num);g.width=Math.max(g.width,m[2].length);
    });
-   const virtualTerminated=[];
+   const idsNeedingReview=[];
    sequenceGroups.forEach((g,prefix)=>{
     const nums=[...new Set(g.nums)].sort((a,b)=>a-b);
     if(nums.length<20)return;
@@ -528,11 +529,12 @@ async function renderField(){
     for(let n=min;n<=max;n++){
      if(!present.has(n)){
       const username=prefix+String(n).padStart(g.width,"0");
-      if(!knownNames.has(username))virtualTerminated.push(username);
+      if(!knownNames.has(username))idsNeedingReview.push(username);
      }
     }
    });
-   if(released.length||virtualTerminated.length)installIdMode.innerHTML+='<optgroup label="Terminate လုပ်ပြီး ပြန်သုံးနိုင်သော PPPoE ID">'+released.map(a=>'<option value="'+esc(a.username)+'">'+esc(a.username)+' · ပြန်သုံးရန်</option>').join("")+virtualTerminated.sort().map(name=>'<option value="'+esc(name)+'">'+esc(name)+' · Terminate / ပြန်သုံးရန်</option>').join("")+'</optgroup>';
+   if(released.length)installIdMode.innerHTML+='<optgroup label="အတည်ပြုပြီး Terminate လုပ်ထားသော PPPoE ID">'+released.map(a=>'<option value="'+esc(a.username)+'">'+esc(a.username)+' · ပြန်သုံးရန်</option>').join("")+'</optgroup>';
+   if(idsNeedingReview.length)installIdMode.innerHTML+='<optgroup label="စစ်ဆေးရန် (Free User / Reserved ဖြစ်နိုင်)">'+idsNeedingReview.sort().map(name=>'<option value="" disabled>'+esc(name)+' · NEEDS REVIEW</option>').join("")+'</optgroup>';
    if(unused.length)installIdMode.innerHTML+='<optgroup label="အသုံးမပြုရသေးသော PPPoE ID">'+unused.map(a=>'<option value="'+esc(a.username)+'">'+esc(a.username)+'</option>').join("")+'</optgroup>';
    if(!available.length)installIdMode.innerHTML+='<option value="" disabled>လက်ရှိ ပြန်သုံးနိုင်သော PPPoE ID မရှိပါ</option>';
   }
