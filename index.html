@@ -589,10 +589,12 @@ async function ownerCreateIspBackup(ispId,ispName){
 async function ownerResetSelectedIsp(ispId,backupId){
  if(!state.owner)throw new Error("Platform Owner သာ အသုံးပြုနိုင်ပါသည်။");
  const backup=await db.from("owner_isp_backups").select("storage_manifest").eq("id",backupId).eq("isp_id",ispId).single();if(backup.error)throw backup.error;
- const files=backup.data?.storage_manifest?.files||[];
- for(let i=0;i<files.length;i+=1000){const batch=files.slice(i,i+1000);const groups={};for(const f of batch)(groups[f.bucket]??=[]).push(f.path);for(const [bucket,paths] of Object.entries(groups)){const {error}=await db.storage.from(bucket).remove(paths);if(error)throw new Error("Database Reset မလုပ်ရသေးပါ။ Storage ဖိုင်ဖျက်ရာတွင် ရပ်သွားသည် ("+bucket+"): "+error.message);}}
  const {data,error}=await db.rpc("owner_reset_isp_data",{p_isp_id:ispId,p_backup_id:backupId,p_confirmation:ispId});
  if(error)throw new Error(await readableError(error));
+ const files=backup.data?.storage_manifest?.files||[];
+ const storageErrors=[];
+ for(let i=0;i<files.length;i+=1000){const batch=files.slice(i,i+1000);const groups={};for(const f of batch)(groups[f.bucket]??=[]).push(f.path);for(const [bucket,paths] of Object.entries(groups)){const {error:storageError}=await db.storage.from(bucket).remove(paths);if(storageError)storageErrors.push(bucket+": "+storageError.message);}}
+ if(storageErrors.length)throw new Error("Database Data Reset ပြီးပါပြီ။ သို့သော် Storage ဖိုင်အချို့ မဖျက်နိုင်သေးပါ: "+storageErrors.join("; "));
  return data;
 }
 
