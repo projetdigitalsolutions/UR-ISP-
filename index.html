@@ -570,6 +570,7 @@ async function renderCustomerAuditLogs(containerId="customerAuditPane",ownerView
  const body=logs.map(x=>'<tr><td>'+new Date(x.created_at).toLocaleString("en-GB",{timeZone:"Asia/Yangon"})+'</td>'+(ownerView?'<td>'+esc(x.isp_id)+'</td>':'')+'<td><span class="pill warn">'+esc(x.action)+'</span></td><td>'+esc(x.entity_label)+'</td><td><span class="small">'+esc(x.actor_email||"Email unavailable")+'</span></td></tr>').join("");
  el.innerHTML='<h3>Customer Permanent Deletion Audit Log</h3><p class="small muted">Customer အချက်အလက်မပါဘဲ ဖျက်ခြင်းမှတ်တမ်းသာ ထိန်းသိမ်းထားသည် · နောက်ဆုံး 500 ခု · Myanmar Time (UTC+06:30)</p>'+table(head,body);
 }
+// Audit actor display uses actor_email (not actor_user_id) for all visible log rows.
 async function renderAuditLogs(){
  let q=db.from("audit_logs").select("id,isp_id,actor_user_id,actor_email,action,entity_type,entity_id,entity_label,metadata,created_at").order("created_at",{ascending:false}).limit(1000);
  if(!state.owner&&state.member)q=q.eq("isp_id",state.member.isp_id);
