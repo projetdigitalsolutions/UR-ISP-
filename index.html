@@ -313,6 +313,7 @@ async function renderIntake(){
  '<input type="hidden" name="customer_id" id="ticketCustomerId">'+
  '<div><label>Customer Name</label><input name="customer_name" id="ticketCustomerName" required></div>'+
  '<div><label>Phone</label><input name="phone" id="ticketPhone"></div>'+
+  '<div><label>Viber No.</label><input name="viber_no" id="ticketViber" placeholder="09xxxxxxxxx"></div>'+
  '<div><label>Ticket Type</label><select name="issue_type" id="ticketType"><option value="INSTALL">Install</option><option value="COMPLAIN">Complain</option><option value="RELOCATION">Relocation</option></select></div>'+
  '<div id="installPackageWrap"><label>Internet Package *</label><select name="internet_package_id" id="installPackage" required><option value="">Select Internet Package</option>'+internetPackages.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.package_name)+' · '+esc(p.speed_mbps)+' Mbps · '+money(p.monthly_price)+' / month</option>').join("")+'</select><div class="small muted">Package ကို ISP Admin က သတ်မှတ်ထားသော စာရင်းမှ ရွေးပါ။</div></div>'+
  '<div><label>Priority</label><select name="priority"><option>Normal</option><option>High</option><option>Urgent</option></select></div>'+
@@ -392,20 +393,11 @@ async function renderIntake(){
    if(f.issue_type==="COMPLAIN"&&!f.complaint_reason)throw new Error("Complain အတွက် LOS / ONU No Power / Fiber Issues ထဲမှ အကြောင်းအရာတစ်ခု မဖြစ်မနေ ရွေးပါ။");
    if(f.issue_type==="RELOCATION"&&!String(f.address||"").trim())throw new Error("Relocation အတွက် New Address မဖြစ်မနေ ဖြည့်ပါ။");
    if(f.issue_type==="RELOCATION"&&(!f.old_zone||!f.old_address))throw new Error("Relocation အတွက် Old Ward နှင့် Old Address လိုအပ်ပါသည်။");
-   let generatedCustomerCode=null;
-   if(f.issue_type==="INSTALL"||!customerId){let created=null,lastCustomerError=null;for(let attempt=0;attempt<5&&!created;attempt++){const code="CUST-"+Date.now().toString(36).toUpperCase()+"-"+crypto.randomUUID().slice(0,6).toUpperCase();const result=await db.from("customers").insert({isp_id:state.member.isp_id,customer_code:code,full_name:f.customer_name.trim(),phone:f.phone||null,address:f.address||null,zone:f.zone||null,plan_name:selectedPackage?selectedPackage.package_name+" ("+selectedPackage.speed_mbps+" Mbps)":null,internet_package_id:selectedPackage?.id||null,status:"ACTIVE"}).select("id,customer_code").single();if(!result.error){created=result.data;generatedCustomerCode=code;}else if(result.error.code==="23505"){lastCustomerError=result.error;continue;}else throw result.error;}if(!created)throw lastCustomerError||new Error("Unique Customer ID မရရှိပါ။ ထပ်မံကြိုးစားပါ။");customerId=created.id;}
    const packageNote=selectedPackage?"Internet Package: "+selectedPackage.package_name+" ("+selectedPackage.speed_mbps+" Mbps), Monthly: "+money(selectedPackage.monthly_price)+", Installation: "+money(selectedPackage.installation_fee):null;
    const complaintNote=f.issue_type==="COMPLAIN"?"Complaint Reason: "+f.complaint_reason:null;
-   const payload={customer_name:f.customer_name,phone:f.phone||null,issue_type:f.issue_type,priority:f.priority,address:f.address||null,zone:f.zone||null,old_zone:f.issue_type==="RELOCATION"?(f.old_zone||null):null,old_address:f.issue_type==="RELOCATION"?(f.old_address||null):null,notes:[packageNote,complaintNote,f.notes||null].filter(Boolean).join("\\n")||null,internet_package_id:selectedPackage?.id||null,customer_id:customerId,isp_id:state.member.isp_id,assigned_to:f.assigned_to,assigned_to_user_id:f.assigned_to,status:"ASSIGNED"};
-   const {data:ticketRow,error}=await db.from("tickets").insert(payload).select("id").single();if(error)throw error;
-   let createdInvoice=null;
-   if(f.issue_type==="INSTALL"&&selectedPackage){
-    const {data:invoiceData,error:invoiceError}=await db.rpc("create_intake_install_invoice",{p_isp_id:state.member.isp_id,p_ticket_id:ticketRow.id,p_customer_id:customerId,p_package_id:selectedPackage.id});
-    if(invoiceError)throw new Error("Ticket နှင့် Customer သိမ်းပြီးပါပြီ၊ သို့သော် Invoice အလိုအလျောက် မထုတ်နိုင်ပါ: "+await readableError(invoiceError));
-    if(invoiceData?.error)throw new Error(String(invoiceData.error));createdInvoice={id:invoiceData.id,invoice_no:invoiceData.invoice_no};
-   }
-   msg(f.issue_type==="INSTALL"?"Install Ticket ဖန်တီးပြီး Customer ID "+(generatedCustomerCode||"")+" နှင့် Unpaid Invoice "+(createdInvoice?.invoice_no||"")+" အလိုအလျောက် ထုတ်ပေးပြီးပါပြီ။":"Ticket ဖန်တီးပြီးပါပြီ။","success");
-   if(createdInvoice){const open=document.createElement("button");open.type="button";open.className="secondary";open.style.marginLeft="10px";open.textContent="View / Print Invoice";open.onclick=async()=>{const popup=window.open("about:blank","_blank");if(!popup){msg("Popup ကို Allow လုပ်ပြီး ထပ်နှိပ်ပါ။","error");return;}try{await window.printFinanceInvoice(createdInvoice.id,popup);}catch(err){popup.close();msg(await readableError(err),"error");}};$("globalMessage").appendChild(open);}
+   const payload={customer_name:f.customer_name,phone:f.phone||null,viber_no:f.viber_no||null,issue_type:f.issue_type,priority:f.priority,address:f.address||null,zone:f.zone||null,old_zone:f.issue_type==="RELOCATION"?(f.old_zone||null):null,old_address:f.issue_type==="RELOCATION"?(f.old_address||null):null,notes:[packageNote,complaintNote,f.notes||null].filter(Boolean).join("\\n")||null,internet_package_id:selectedPackage?.id||null,customer_id:customerId,isp_id:state.member.isp_id,assigned_to:f.assigned_to,assigned_to_user_id:f.assigned_to,status:"ASSIGNED"};
+   const {data:ticketRow,error}=await db.from("tickets").insert(payload).select("id,reserved_customer_code").single();if(error)throw error;
+   msg(f.issue_type==="INSTALL"?"Install Ticket ဖန်တီးပြီးပါပြီ။ Field Report တင်ပြီး Admin Approve လုပ်မှ Customer "+(ticketRow.reserved_customer_code||"ID")+" နှင့် Finance Invoice ကို အလိုအလျောက် ဖန်တီးပါမည်။":"Ticket ဖန်တီးပြီးပါပြီ။","success");
    e.target.reset();syncTicketTypeFields();const fresh=await rows("tickets");draw(fresh);
   }catch(err){msg(await readableError(err),"error");}finally{if(submitBtn){submitBtn.disabled=false;submitBtn.textContent="Create Ticket";}}
  };
@@ -441,14 +433,14 @@ async function renderField(){
   const t=jobs.find(x=>x.id===id);if(!t||t.status!=="IN_PROGRESS")return;
   const isInstall=String(t.issue_type||"").toUpperCase().includes("INSTALL")||String(t.issue_type||"").toUpperCase().includes("RELOCATION");
   const box=$("fieldReportCard");box.classList.remove("hidden");
-  box.innerHTML='<h3>Completion Report · '+esc(t.customer_name)+'</h3><p class="small muted">Ticket: '+esc(t.id)+' · '+esc(t.issue_type)+'</p>'+
+  box.innerHTML='<h3>Completion Report · '+esc(t.customer_name)+'</h3><p class="small muted">Ticket: '+esc(t.id)+' · '+esc(t.issue_type)+(isInstall?' · New Customer ID: '+esc(t.reserved_customer_code||"Pending"):'')+'</p>'+
    '<form id="fieldReportForm" class="formgrid">'+
    '<div><label>ONT MAC / Serial'+(isInstall?' *':'')+'</label><input name="ont_sn_mac" '+(isInstall?'required':'')+'></div>'+
    '<div><label>Splitter Port</label><input name="splitter_port"></div>'+
    '<div><label>Rx Optical Power (dBm) *</label><input name="rx_power_dbm" type="number" step="0.01" min="-27" max="-8" required></div>'+
    '<div><label>Drop Cable (Meter)'+(isInstall?' *':'')+'</label><input name="drop_cable_m" type="number" step="0.1" min="0" '+(isInstall?'required':'')+'></div>'+
    '<div><label>Fast Connector Qty</label><input name="fast_conn_qty" type="number" min="0" step="1" value="0"></div>'+
-   '<div><label>Install User ID'+(isInstall?' *':'')+'</label><input name="install_user_id" '+(isInstall?'required':'')+'></div>'+
+   '<div><label>PPPoE Username / Install User ID'+(isInstall?' *':'')+'</label><input name="install_user_id" '+(isInstall?'required':'')+'></div>'+
    '<div><label>WAN Access'+(isInstall?' *':'')+'</label><select name="wan_access"><option value="">Select</option><option>On</option><option>Off</option></select></div>'+
    '<div><label>Root Cause / Repair Cause</label><input name="root_cause" '+(!isInstall?'required':'')+'></div>'+
    '<div style="grid-column:1/-1"><label>Work Result / Remarks *</label><textarea name="report_text" rows="3" required></textarea></div>'+
