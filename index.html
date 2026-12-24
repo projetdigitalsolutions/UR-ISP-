@@ -326,7 +326,7 @@ async function renderIntake(){
  const internetPackages=packageResult.data||[];
  $("intake").innerHTML=
  '<div class="card"><h3>Intake Desk · Complaint / Install / Relocation</h3><form id="ticketForm" class="formgrid">'+
- '<div id="existingCustomerLookupWrap" style="position:relative;grid-column:1/-1"><label>Find Existing Customer (ID / Name / Phone / MAC)</label><input id="customerLookup" autocomplete="off" placeholder="Customer ID, name, phone or MAC ရိုက်ရှာပါ"><div id="customerSuggestions" class="card hidden" style="position:absolute;z-index:20;top:100%;left:0;right:0;max-height:260px;overflow:auto;padding:8px;margin:4px 0"></div><div class="small muted">Complain / Relocation အတွက်သာ Customer အဟောင်းကို ရှာရွေးပါ။ Install တိုင်းကို Connection အသစ်အဖြစ် သီးခြားဖန်တီးပါမယ်။</div></div>'+
+ '<div id="existingCustomerLookupWrap" style="position:relative;grid-column:1/-1"><label>Find Existing Customer (ID / Name / Phone / MAC / PPPoE ID)</label><input id="customerLookup" autocomplete="off" placeholder="Customer ID, name, phone, MAC သို့မဟုတ် PPPoE ID ရိုက်ရှာပါ"><div id="customerSuggestions" class="card hidden" style="position:absolute;z-index:20;top:100%;left:0;right:0;max-height:260px;overflow:auto;padding:8px;margin:4px 0"></div><div class="small muted">Complain / Relocation အတွက်သာ Customer အဟောင်းကို ရှာရွေးပါ။ Install တိုင်းကို Connection အသစ်အဖြစ် သီးခြားဖန်တီးပါမယ်။</div></div>'+
  '<input type="hidden" name="customer_id" id="ticketCustomerId">'+
  '<div><label>Customer Name</label><input name="customer_name" id="ticketCustomerName" required></div>'+
  '<div><label>Phone</label><input name="phone" id="ticketPhone"></div>'+
@@ -389,8 +389,8 @@ async function renderIntake(){
  lookup.oninput=()=>{
   const q=lookup.value.trim().toLowerCase();$("ticketCustomerId").value="";
   if(!q){suggestions.classList.add("hidden");suggestions.innerHTML="";return;}
-  const matches=customers.filter(c=>[c.customer_code,c.full_name,c.phone,c.mac_address,c.address,c.zone].some(v=>String(v||"").toLowerCase().includes(q))).slice(0,12);
-  suggestions.innerHTML=matches.length?matches.map(c=>'<button type="button" class="secondary customer-pick" data-id="'+esc(c.id)+'" style="display:block;width:100%;text-align:left;margin:3px 0">'+esc(c.customer_code)+' · '+esc(c.full_name)+' · '+esc(c.phone||"")+'</button>').join(""):'<div class="small muted" style="padding:8px">မတွေ့ပါ။ Install အတွက် Customer အသစ်အဖြစ် ဆက်ဖြည့်နိုင်ပါတယ်။</div>';
+  const matches=customers.filter(c=>[c.customer_code,c.full_name,c.phone,c.mac_address,c.pppoe_username,c.address,c.zone].some(v=>String(v||"").toLowerCase().includes(q))).slice(0,12);
+  suggestions.innerHTML=matches.length?matches.map(c=>'<button type="button" class="secondary customer-pick" data-id="'+esc(c.id)+'" style="display:block;width:100%;text-align:left;margin:3px 0">'+esc(c.customer_code)+' · '+esc(c.full_name)+' · PPPoE: '+esc(c.pppoe_username==="__NO_PPPOE_ID__"?"ID အလွတ်":(c.pppoe_username||"-"))+' · '+esc(c.phone||"")+'</button>').join(""):'<div class="small muted" style="padding:8px">မတွေ့ပါ။ Install အတွက် Customer အသစ်အဖြစ် ဆက်ဖြည့်နိုင်ပါတယ်။</div>';
   suggestions.classList.remove("hidden");
  };
  suggestions.onclick=e=>{const b=e.target.closest(".customer-pick");if(!b)return;const c=customers.find(x=>x.id===b.dataset.id);if(c)chooseCustomer(c);};
