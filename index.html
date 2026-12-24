@@ -444,8 +444,9 @@ async function renderField(){
  window.openReport=id=>{
   const t=jobs.find(x=>x.id===id);if(!t||t.status!=="IN_PROGRESS")return;
   const isInstall=String(t.issue_type||"").toUpperCase().includes("INSTALL")||String(t.issue_type||"").toUpperCase().includes("RELOCATION");
+  const hasNewCustomer=String(t.issue_type||"").toUpperCase()==="INSTALL";
   const box=$("fieldReportCard");box.classList.remove("hidden");
-  box.innerHTML='<h3>Completion Report · '+esc(t.customer_name)+'</h3><p class="small muted">Ticket: '+esc(t.id)+' · '+esc(t.issue_type)+(isInstall?' · New Customer ID: '+esc(t.reserved_customer_code||"Pending"):'')+'</p>'+
+  box.innerHTML='<h3>Completion Report · '+esc(t.customer_name)+'</h3><p class="small muted">Ticket: '+esc(t.id)+' · '+esc(t.issue_type)+(hasNewCustomer?' · New Customer ID: '+esc(t.reserved_customer_code||"Pending"):'')+'</p>'+
    '<form id="fieldReportForm" class="formgrid">'+
    '<div><label>ONT MAC / Serial'+(isInstall?' *':'')+'</label><input name="ont_sn_mac" '+(isInstall?'required':'')+'></div>'+
    '<div><label>Splitter Port</label><input name="splitter_port"></div>'+
