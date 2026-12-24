@@ -446,7 +446,7 @@ async function renderField(){
   try{const {error}=await db.rpc("update_ticket_work_status",{p_ticket_id:id,p_status:status});if(error)throw error;msg(status==="ACKNOWLEDGED"?"Job ကို လက်ခံပြီးပါပြီ။":"လုပ်ငန်းစတင်ပြီးပါပြီ။","success");await renderField();}
   catch(err){msg(await readableError(err),"error");}
  };
- window.openReport=id=>{
+ window.openReport=async id=>{
   const t=jobs.find(x=>x.id===id);if(!t||t.status!=="IN_PROGRESS")return;
   const isInstall=String(t.issue_type||"").toUpperCase().includes("INSTALL")||String(t.issue_type||"").toUpperCase().includes("RELOCATION");
   const hasNewCustomer=String(t.issue_type||"").toUpperCase()==="INSTALL";
