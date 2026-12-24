@@ -181,7 +181,18 @@ Deno.serve(async (req) => {
       const ispId = String(body.isp_id || "").trim();
       const role = String(body.role || "");
       if (!["intake", "field"].includes(role))
-        return reply({ error: "Only Intake or Field roles can be created by ISP Admin" }, 400);
+        return reply({ error: "Only Intake or Field base roles can be created by ISP Admin" }, 400);
+      const allowedPermissionKeys = new Set([
+        "customers.view","customers.create","customers.update",
+        "tickets.view","tickets.create","tickets.update",
+        "inventory.view","inventory.consume","inventory.manage",
+        "finance.view","finance.manage","reports.view",
+      ]);
+      const requestedPermissions = Array.isArray(body.custom_permissions)
+        ? body.custom_permissions.map((key) => String(key))
+        : null;
+      if (requestedPermissions && requestedPermissions.some((key) => !allowedPermissionKeys.has(key)))
+        return reply({ error: "One or more permission keys are not allowed" }, 400);
 
       const { data: callerMember } = await adminClient.from("isp_members")
         .select("id,isp_id,role,is_active").eq("user_id", caller.id).eq("isp_id", ispId).maybeSingle();
@@ -228,7 +239,8 @@ Deno.serve(async (req) => {
         intake: ["customers.view","customers.create","customers.update","tickets.view","tickets.create","tickets.update","inventory.view"],
         field: ["tickets.view","tickets.update"],
       };
-      const grants = defaults[role].map(permission_key => ({ member_id: member.id, permission_key, is_allowed: true }));
+      const selectedPermissions = requestedPermissions ?? defaults[role];
+      const grants = selectedPermissions.map(permission_key => ({ member_id: member.id, permission_key, is_allowed: true }));
       const { error: permErr } = await adminClient.from("staff_permissions").insert(grants);
       if (permErr) {
         await adminClient.auth.admin.deleteUser(uid);
