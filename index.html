@@ -471,11 +471,16 @@ async function renderField(){
   if(isInstall){
    const {data:allAccounts,error:accountError}=await db.from("pppoe_accounts").select("id,username").eq("isp_id",state.member.isp_id).order("username");
    if(accountError)throw accountError;
-   const {data:activeAssignments,error:assignmentError}=await db.from("pppoe_assignments").select("pppoe_account_id").eq("isp_id",state.member.isp_id).eq("status","ACTIVE");
+   const {data:assignmentHistory,error:assignmentError}=await db.from("pppoe_assignments").select("pppoe_account_id,status,valid_to").eq("isp_id",state.member.isp_id).order("valid_to",{ascending:false});
    if(assignmentError)throw assignmentError;
-   const busyIds=new Set((activeAssignments||[]).map(x=>x.pppoe_account_id));
+   const busyIds=new Set((assignmentHistory||[]).filter(x=>String(x.status||"").toUpperCase()==="ACTIVE").map(x=>x.pppoe_account_id));
+   const releasedIds=new Set((assignmentHistory||[]).filter(x=>String(x.status||"").toUpperCase()==="RELEASED").map(x=>x.pppoe_account_id));
    const available=(allAccounts||[]).filter(a=>!busyIds.has(a.id));
-   installIdMode.innerHTML+='<optgroup label="ပြန်လည်အသုံးပြုနိုင်သော ID">'+available.map(a=>'<option value="'+esc(a.username)+'">'+esc(a.username)+'</option>').join("")+'</optgroup>';
+   const released=available.filter(a=>releasedIds.has(a.id));
+   const unused=available.filter(a=>!releasedIds.has(a.id));
+   if(released.length)installIdMode.innerHTML+='<optgroup label="Terminate လုပ်ပြီး ပြန်သုံးနိုင်သော PPPoE ID">'+released.map(a=>'<option value="'+esc(a.username)+'">'+esc(a.username)+' · ပြန်သုံးရန်</option>').join("")+'</optgroup>';
+   if(unused.length)installIdMode.innerHTML+='<optgroup label="အသုံးမပြုရသေးသော PPPoE ID">'+unused.map(a=>'<option value="'+esc(a.username)+'">'+esc(a.username)+'</option>').join("")+'</optgroup>';
+   if(!available.length)installIdMode.innerHTML+='<option value="" disabled>လက်ရှိ ပြန်သုံးနိုင်သော PPPoE ID မရှိပါ</option>';
   }
   installIdMode.onchange=()=>{
    const v=installIdMode.value,blank=v==="__NO_PPPOE_ID__",existing=!!v&&!blank;
