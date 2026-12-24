@@ -262,7 +262,7 @@ async function renderCustomers(){
  $("customerForm").onsubmit=async e=>{e.preventDefault();try{const f=Object.fromEntries(new FormData(e.target));const pkg=packages.find(p=>p.id===f.internet_package_id);f.plan_name=pkg?.package_name||"";const {error}=await db.from("customers").insert({...f,isp_id:state.member.isp_id,internet_package_id:f.internet_package_id||null});if(error)throw error;msg("Customer သိမ်းပြီးပါပြီ","success");await renderCustomers();}catch(err){msg(await readableError(err),"error");}};
  $("customerSearch").oninput=draw;$("customerBillFilter").onchange=draw;
  if(canDelete){
-  $("customerSelectAll").onchange=e=>{const term=$("customerSearch").value.toLowerCase();data.filter(x=>Object.values(x).join(" ").toLowerCase().includes(term)).forEach(x=>e.target.checked?selected.add(x.id):selected.delete(x.id));draw();};
+  $("customerSelectAll").onchange=e=>{const term=$("customerSearch").value.toLowerCase();data.filter(x=>Object.values(x).join(" ").toLowerCase().includes(term)&&($("customerBillFilter").value==="ALL"||String(x.bill_status||"UNSET").toUpperCase()===$("customerBillFilter").value)).forEach(x=>e.target.checked?selected.add(x.id):selected.delete(x.id));draw();};
   $("customerTable").addEventListener("change",e=>{const cb=e.target.closest("[data-customer-select]");if(!cb)return;cb.checked?selected.add(cb.dataset.customerSelect):selected.delete(cb.dataset.customerSelect);draw();});
   $("deleteSelectedCustomers").onclick=async()=>window.permanentlyDeleteCustomers([...selected]);
   $("customerTable").addEventListener("click",async e=>{const b=e.target.closest("[data-customer-delete]");if(b)await window.permanentlyDeleteCustomers([b.dataset.customerDelete]);});
