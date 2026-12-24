@@ -467,7 +467,23 @@ async function renderField(){
    '<div style="grid-column:1/-1"><button>Submit Completion Report</button></div></form>';
   const installIdMode=$("fieldReportForm").elements.install_user_id_mode;
   const installIdInput=$("fieldReportForm").elements.install_user_id;
-  installIdMode.onchange=()=>{const blank=installIdMode.value==="__NO_PPPOE_ID__";installIdInput.disabled=blank;installIdInput.required=isInstall&&!blank;if(blank)installIdInput.value="";};
+  installIdMode.innerHTML='<option value="">ID အသစ်ရိုက်ထည့်မည်</option><option value="__NO_PPPOE_ID__">ID အလွတ် (No PPPoE ID)</option>';
+  if(isInstall){
+   const {data:allAccounts,error:accountError}=await db.from("pppoe_accounts").select("id,username").eq("isp_id",state.member.isp_id).order("username");
+   if(accountError)throw accountError;
+   const {data:activeAssignments,error:assignmentError}=await db.from("pppoe_assignments").select("pppoe_account_id").eq("isp_id",state.member.isp_id).eq("status","ACTIVE");
+   if(assignmentError)throw assignmentError;
+   const busyIds=new Set((activeAssignments||[]).map(x=>x.pppoe_account_id));
+   const available=(allAccounts||[]).filter(a=>!busyIds.has(a.id));
+   installIdMode.innerHTML+='<optgroup label="ပြန်လည်အသုံးပြုနိုင်သော ID">'+available.map(a=>'<option value="'+esc(a.username)+'">'+esc(a.username)+'</option>').join("")+'</optgroup>';
+  }
+  installIdMode.onchange=()=>{
+   const v=installIdMode.value,blank=v==="__NO_PPPOE_ID__",existing=!!v&&!blank;
+   installIdInput.disabled=blank||existing;
+   installIdInput.required=isInstall&&!blank&&!existing;
+   if(blank||existing)installIdInput.value=existing?v:"";
+   else installIdInput.value="";
+  };
   const addMaterial=()=>{
    if(!inv?.length){msg("Inventory material မရှိသေးပါ။ Admin ထံ ဆက်သွယ်ပါ။","error");return;}
    const d=document.createElement("div");d.className="formgrid material-row";
@@ -493,7 +509,7 @@ async function renderField(){
      const {error:uploadError}=await db.storage.from("report-photos").upload(photoPath,photo,{upsert:false,contentType:photo.type});
      if(uploadError)throw uploadError;
     }
-    const report={report_text:f.report_text,ont_sn_mac:f.ont_sn_mac||"",splitter_port:f.splitter_port||"",rx_power_dbm:f.rx_power_dbm,drop_cable_m:f.drop_cable_m||"",fast_conn_qty:f.fast_conn_qty||0,install_user_id:f.install_user_id_mode==="__NO_PPPOE_ID__"?"__NO_PPPOE_ID__":(f.install_user_id||""),wan_access:f.wan_access||"",root_cause:f.root_cause||"",remarks:f.report_text,photo_url:photoPath};
+    const report={report_text:f.report_text,ont_sn_mac:f.ont_sn_mac||"",splitter_port:f.splitter_port||"",rx_power_dbm:f.rx_power_dbm,drop_cable_m:f.drop_cable_m||"",fast_conn_qty:f.fast_conn_qty||0,install_user_id:f.install_user_id_mode==="__NO_PPPOE_ID__"?"__NO_PPPOE_ID__":(f.install_user_id_mode||f.install_user_id||""),wan_access:f.wan_access||"",root_cause:f.root_cause||"",remarks:f.report_text,photo_url:photoPath};
     const {error}=await db.rpc("submit_technical_completion_report",{p_ticket_id:id,p_report:report,p_materials:materials});
     if(error){if(photoPath)await db.storage.from("report-photos").remove([photoPath]);throw error;}
     msg("Completion Report တင်ပြီးပါပြီ။ Admin Verification စောင့်ဆိုင်းနေပါသည်။","success");await renderField();
