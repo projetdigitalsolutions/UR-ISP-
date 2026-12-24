@@ -345,8 +345,29 @@ async function renderTickets(){
  $("tickets").innerHTML=`<div class="card"><h3>Ticket List</h3><div class="toolbar"><input id="ticketSearch" placeholder="Search customer / phone / ticket"><select id="ticketFilter"><option value="">All status</option><option>OPEN</option><option>ASSIGNED</option><option>ACKNOWLEDGED</option><option>IN_PROGRESS</option><option>COMPLETED</option><option>VERIFIED</option><option>REWORK</option><option>CLOSED</option></select><button class="secondary" id="ticketCsv">Export CSV</button></div><div id="ticketTable">${ticketTable(data)}</div></div>`;
  const filter=()=>{const s=$("ticketSearch").value.toLowerCase(),st=$("ticketFilter").value;$("ticketTable").innerHTML=ticketTable(data.filter(t=>(!st||t.status===st)&&JSON.stringify(t).toLowerCase().includes(s)));};
  $("ticketSearch").oninput=filter;$("ticketFilter").onchange=filter;$("ticketCsv").onclick=()=>exportXlsx(data,"UR-ISP-Tickets.xlsx");
+ $("ticketTable").onclick=async e=>{
+  const btn=e.target.closest("[data-ticket-close]");if(!btn)return;
+  const id=btn.dataset.ticketClose,t=data.find(x=>x.id===id);if(!t)return;
+  const choices="1. Customer line restored\\n2. DN / SN Down repaired\\n3. Other issue resolved";
+  const selected=window.prompt("Ticket ပိတ်ရသည့် အကြောင်းရင်းကို ရွေးပါ။\\n"+choices+"\\n\\n1, 2 သို့မဟုတ် 3 ထည့်ပါ။","1");
+  if(selected===null)return;
+  const reasonMap={"1":"Customer line restored","2":"DN / SN Down repaired","3":"Other issue resolved"};
+  const reason=reasonMap[String(selected).trim()];
+  if(!reason){msg("အကြောင်းရင်း 1, 2, 3 ထဲမှ ရွေးပါ။","error");return;}
+  const detail=window.prompt("ပြုပြင်ပြီးစီးမှု မှတ်ချက် (မဖြည့်လည်းရပါသည်)","");if(detail===null)return;
+  if(!window.confirm("ဒီ Ticket ကို CLOSED အဖြစ် ပိတ်မှာ သေချာပါသလား။"))return;
+  try{
+   btn.disabled=true;
+   const stamp=new Date().toLocaleString("en-GB",{timeZone:"Asia/Yangon"});
+   const audit="\\n[ADMIN CLOSED "+stamp+"] "+reason+(detail.trim()?" — "+detail.trim():"");
+   const nextNotes=String(t.notes||"")+audit;
+   const {data:updated,error}=await db.from("tickets").update({status:"CLOSED",notes:nextNotes,updated_at:new Date().toISOString()}).eq("id",id).eq("isp_id",state.member.isp_id).select("id,status").maybeSingle();
+   if(error)throw error;if(!updated)throw new Error("Ticket ကို ပိတ်ခွင့်မရှိပါ သို့မဟုတ် Ticket မတွေ့ပါ။");
+   msg("Ticket ကို CLOSED အဖြစ် ပိတ်ပြီး မှတ်တမ်းသိမ်းပြီးပါပြီ။","success");await renderTickets();
+  }catch(err){btn.disabled=false;msg(await readableError(err),"error");}
+ };
 }
-function ticketTable(data){return table(["Customer","Phone","Type","Priority","Status","Assigned","Created"],data.map(t=>`<tr><td>${esc(t.customer_name)}</td><td>${esc(t.phone)}</td><td>${esc(t.issue_type)}</td><td>${esc(t.priority||"Normal")}</td><td><span class="pill">${esc(t.status)}</span></td><td>${esc(state.assignedDisplayNames?.[t.assigned_to_user_id||t.assigned_to]|| (t.assigned_to_user_id||t.assigned_to ? "Field Staff" : "Unassigned"))}</td><td>${new Date(t.created_at).toLocaleString()}</td></tr>`).join(""));}
+function ticketTable(data){const canClose=state.owner||state.member?.role==="admin";return table(["Customer","Phone","Type","Priority","Status","Assigned","Created",...(canClose?["Admin Action"]:[])],data.map(t=>`<tr><td>${esc(t.customer_name)}</td><td>${esc(t.phone)}</td><td>${esc(t.issue_type)}</td><td>${esc(t.priority||"Normal")}</td><td><span class="pill">${esc(t.status)}</span></td><td>${esc(state.assignedDisplayNames?.[t.assigned_to_user_id||t.assigned_to]|| (t.assigned_to_user_id||t.assigned_to ? "Field Staff" : "Unassigned"))}</td><td>${new Date(t.created_at).toLocaleString()}</td>${canClose?'<td>'+(String(t.status||"").toUpperCase()==="CLOSED"?'—':'<button type="button" class="secondary" data-ticket-close="'+esc(t.id)+'">Close Ticket</button>')+'</td>':''}</tr>`).join(""));}
 async function renderIntake(){
  const [allCustomers,packageResult,assignedTicketRows]=await Promise.all([rows("customers"),db.from("internet_packages").select("id,package_name,speed_mbps,monthly_price,installation_fee").eq("isp_id",state.member.isp_id).eq("is_active",true).order("speed_mbps"),rows("tickets")]);
  const customers=(allCustomers||[]).filter(c=>String(c.status||"").toUpperCase()!=="TERMINATED");
