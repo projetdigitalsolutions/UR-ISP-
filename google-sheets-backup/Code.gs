@@ -40,6 +40,7 @@ function syncBackup() {
     const settings = api_("google_sheet_backup_settings?id=eq.true", "get");
     if (!settings.length || !settings[0].enabled || String(settings[0].owner_email).toLowerCase() !== CFG.OWNER_EMAIL) return;
 
+    syncAllIspSheets_();
     const jobs = api_("google_sheet_backup_queue?processed_at=is.null&order=id.asc&limit=" + CFG.BATCH_SIZE, "get");
     for (const job of jobs) {
       try {
@@ -64,6 +65,14 @@ function syncBackup() {
   } finally {
     lock.releaseLock();
   }
+}
+
+function syncAllIspSheets_() {
+  const clients = api_("clients?select=isp_id", "get");
+  clients.forEach(c => {
+    const book = ensureSpreadsheet_(c.isp_id);
+    syncAdminViewer_(c.isp_id, book.id);
+  });
 }
 
 function ensureSpreadsheet_(ispId) {
@@ -141,8 +150,12 @@ function applyRecord_(spreadsheetId, job) {
     const v = row[h];
     return v === null || v === undefined ? "" : (typeof v === "object" ? JSON.stringify(v) : v);
   });
-  sheet.getRange(targetRow,1,1,headers.length).setValues([values]);
+  const safeValues = values.map(v => {
+    if (typeof v === "string" && /^[=+@]/.test(v)) return "'" + v;
+    return v;
+  });
   sheet.getRange(targetRow,1,1,headers.length).setNumberFormat("@");
+  sheet.getRange(targetRow,1,1,headers.length).setValues([safeValues]);
 }
 
 function api_(path, method, body, prefer) {
