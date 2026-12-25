@@ -407,8 +407,30 @@ async function renderTickets(){
  const filter=()=>{const s=$("ticketSearch").value.toLowerCase(),st=$("ticketFilter").value;$("ticketTable").innerHTML=ticketTable(data.filter(t=>(!st||t.status===st)&&JSON.stringify(t).toLowerCase().includes(s)));};
  $("ticketSearch").oninput=filter;$("ticketFilter").onchange=filter;$("ticketCsv").onclick=()=>exportXlsx(data,"UR-ISP-Tickets.xlsx");
  $("ticketTable").onclick=async e=>{
-  const btn=e.target.closest("[data-ticket-close]");if(!btn)return;
-  const id=btn.dataset.ticketClose,t=data.find(x=>x.id===id);if(!t)return;
+  const deleteBtn=e.target.closest("[data-ticket-delete]");
+  const closeBtn=e.target.closest("[data-ticket-close]");
+  if(!deleteBtn&&!closeBtn)return;
+  const id=deleteBtn?deleteBtn.dataset.ticketDelete:closeBtn.dataset.ticketClose;
+  const t=data.find(x=>x.id===id);if(!t)return;
+  if(deleteBtn){
+   if(!(state.owner||state.member?.role==="admin")){msg("Admin သာ Ticket ဖျက်ခွင့်ရှိပါတယ်။","error");return;}
+   const ticketLabel=(t.customer_name||"Customer")+" · "+(t.issue_type||"Ticket")+" · "+(t.status||"");
+   if(!window.confirm("ဒီ Ticket ကို အပြီးဖျက်မှာ သေချာပါသလား။\\n\\n"+ticketLabel+"\\n\\nTicket Reports များလည်း ဆက်စပ်မှုအရ ဖျက်သွားနိုင်ပါတယ်။"))return;
+   try{
+    deleteBtn.disabled=true;
+    let q=db.from("tickets").delete().eq("id",id);
+    if(state.member?.isp_id)q=q.eq("isp_id",state.member.isp_id);
+    const {data:deleted,error}=await q.select("id").maybeSingle();
+    if(error){
+     if(error.code==="23503")throw new Error("ဒီ Ticket ကို PPPoE Assignment မှာ အသုံးပြုထားလို့ အခု အပြီးဖျက်လို့မရသေးပါ။ History မပျောက်စေရန် ဆက်စပ်မှတ်တမ်းကို အရင်စစ်ဆေးရန်လိုပါတယ်။");
+     throw error;
+    }
+    if(!deleted)throw new Error("Ticket ကို ဖျက်ခွင့်မရှိပါ သို့မဟုတ် Ticket မတွေ့ပါ။");
+    msg("Ticket ကို ဖျက်ပြီးပါပြီ။","success");await renderTickets();
+   }catch(err){deleteBtn.disabled=false;msg(await readableError(err),"error");}
+   return;
+  }
+  const btn=closeBtn;
   const isInstall=String(t.issue_type||"").trim().toUpperCase()==="INSTALL";
   if(isInstall&&!["VERIFIED","COMPLETED"].includes(String(t.status||"").toUpperCase())){
    msg("INSTALL Ticket ကို အရင် Installation ပြီးစီးပြီး VERIFIED ဖြစ်အောင် စစ်ဆေးပါ။ ပြီးမှ Closed လုပ်နိုင်ပါတယ်။","error");return;
@@ -432,7 +454,11 @@ async function renderTickets(){
   }catch(err){btn.disabled=false;msg(await readableError(err),"error");}
  };
 }
-function ticketTable(data){const canClose=state.owner||state.member?.role==="admin";return table(["Customer","Phone","Type","Priority","Status","Assigned","Created",...(canClose?["Admin Action"]:[])],data.map(t=>`<tr><td>${esc(t.customer_name)}</td><td>${esc(t.phone)}</td><td>${esc(t.issue_type)}</td><td>${esc(t.priority||"Normal")}</td><td><span class="pill">${esc(t.status)}</span></td><td>${esc(state.assignedDisplayNames?.[t.assigned_to_user_id||t.assigned_to]|| (t.assigned_to_user_id||t.assigned_to ? "Field Staff" : "Unassigned"))}</td><td>${new Date(t.created_at).toLocaleString()}</td>${canClose?'<td>'+(String(t.status||"").toUpperCase()==="CLOSED"?'—':(String(t.issue_type||"").toUpperCase()==="INSTALL"&&!["VERIFIED","COMPLETED"].includes(String(t.status||"").toUpperCase())?'<span class="small muted">Verify before closing</span>':'<button type="button" class="secondary" data-ticket-close="'+esc(t.id)+'">Close Ticket</button>'))+'</td>':''}</tr>`).join(""));}
+function ticketTable(data){
+ const canClose=state.owner||state.member?.role==="admin";
+ const rows=data.map(t=>'<tr><td>'+esc(t.customer_name)+'</td><td>'+esc(t.phone)+'</td><td>'+esc(t.issue_type)+'</td><td>'+esc(t.priority||"Normal")+'</td><td><span class="pill">'+esc(t.status)+'</span></td><td>'+esc(state.assignedDisplayNames?.[t.assigned_to_user_id||t.assigned_to]|| (t.assigned_to_user_id||t.assigned_to ? "Field Staff" : "Unassigned"))+'</td><td>'+new Date(t.created_at).toLocaleString()+'</td>'+(canClose?'<td><div class="actions"><button type="button" class="secondary" data-ticket-delete="'+esc(t.id)+'">Delete</button>'+(String(t.status||"").toUpperCase()==="CLOSED"?'':(String(t.issue_type||"").toUpperCase()==="INSTALL"&&!["VERIFIED","COMPLETED"].includes(String(t.status||"").toUpperCase())?'<span class="small muted">Verify before closing</span>':'<button type="button" class="secondary" data-ticket-close="'+esc(t.id)+'">Close Ticket</button>'))+'</div></td>':'')+'</tr>').join("");
+ return table(["Customer","Phone","Type","Priority","Status","Assigned","Created",...(canClose?["Admin Action"]:[])],rows);
+}
 async function renderIntake(){
  const [allCustomers,packageResult,assignedTicketRows]=await Promise.all([rows("customers"),db.from("internet_packages").select("id,package_name,speed_mbps,monthly_price,installation_fee").eq("isp_id",state.member.isp_id).eq("is_active",true).order("speed_mbps"),rows("tickets")]);
  const customers=(allCustomers||[]).filter(c=>String(c.status||"").toUpperCase()!=="TERMINATED");
