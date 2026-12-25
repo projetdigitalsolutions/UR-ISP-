@@ -214,26 +214,55 @@ async function renderDashboard(){
  window.assignUnassignedTicket=async(id)=>{try{const sel=$("assign-unassigned-"+id);if(!sel?.value)throw new Error("Field Staff ကို မဖြစ်မနေ ရွေးပါ။");const {data:member,error:memberError}=await db.from("isp_members").select("user_id").eq("isp_id",state.member.isp_id).eq("user_id",sel.value).eq("role","field").eq("is_active",true).maybeSingle();if(memberError)throw memberError;if(!member)throw new Error("ရွေးထားသော Field Staff သည် Active ISP Member မဟုတ်ပါ။");const {error}=await db.from("tickets").update({assigned_to:sel.value,assigned_to_user_id:sel.value,status:"ASSIGNED"}).eq("id",id).eq("isp_id",state.member.isp_id).is("assigned_to_user_id",null).is("assigned_to",null);if(error)throw error;msg("Field Staff ထံ Ticket Assign လုပ်ပြီးပါပြီ။","success");await renderDashboard();}catch(err){msg(await readableError(err),"error");}};
 
  if(state.owner){
-  const [clients,subs,tickets,inventory,reports,payments]=await Promise.all([
-   db.from("clients").select("isp_id,isp_name"),
-   db.from("subscriptions").select("isp_id,status,ends_at"),
-   rows("tickets"),rows("inventory"),rows("ticket_reports"),
-   db.from("report_payments").select("id,status")
+  const monthStart=new Date();monthStart.setDate(1);
+  const usageMonth=monthStart.getFullYear()+"-"+String(monthStart.getMonth()+1).padStart(2,"0")+"-01";
+  const [clientsRes,subsRes,membersRes,usageRes]=await Promise.all([
+   db.from("clients").select("isp_id,isp_name,plan_assigned,paid_until,created_at"),
+   db.from("subscriptions").select("isp_id,status,ends_at,created_at").order("created_at",{ascending:false}),
+   db.from("isp_members").select("isp_id,user_id,role,is_active").eq("role","admin").eq("is_active",true),
+   db.from("monthly_usage").select("isp_id,usage_month,tickets_created").eq("usage_month",usageMonth)
   ]);
-  for(const r of [clients,subs,payments])if(r.error)throw r.error;
-  const ts=tickets,inv=inventory,reps=reports;
-  const open=ts.filter(t=>!["CLOSED","COMPLETED","VERIFIED"].includes(String(t.status||"").toUpperCase()));
-  const low=inv.filter(x=>Number(x.stock_qty||0)<=Number(x.low_stock_alert||0));
-  const pending=reps.filter(x=>String(x.admin_verify||"Pending").toLowerCase()==="pending");
-  const approved=reps.filter(x=>String(x.admin_verify||"").toLowerCase()==="approved");
-  const rework=reps.filter(x=>String(x.admin_verify||"").toLowerCase()==="rework");
-  const byIsp=(clients.data||[]).map(c=>{const it=ts.filter(x=>x.isp_id===c.isp_id),ii=inv.filter(x=>x.isp_id===c.isp_id),ir=reps.filter(x=>x.isp_id===c.isp_id);return '<tr><td>'+esc(c.isp_name)+'</td><td>'+it.length+'</td><td>'+it.filter(x=>!["CLOSED","COMPLETED","VERIFIED"].includes(String(x.status||"").toUpperCase())).length+'</td><td>'+ii.length+'</td><td>'+ir.length+'</td><td>'+ir.filter(x=>String(x.admin_verify||"Pending").toLowerCase()==="pending").length+'</td></tr>';}).join("");
-  $("dashboard").innerHTML='<div class="grid">'+metric("Total ISPs",(clients.data||[]).length)+metric("Active Subscriptions",(subs.data||[]).filter(x=>x.status==="active").length)+metric("Expired Subscriptions",(subs.data||[]).filter(x=>x.status==="expired").length)+metric("Pending Payments",(payments.data||[]).filter(x=>x.status==="pending").length)+'</div>'+
-   '<div class="owner-report-grid"><div class="owner-report-card"><h3>Ticket Report</h3><div class="metric">'+ts.length+'</div><div class="owner-report-meta">Open / In Progress: <b>'+open.length+'</b><br>Closed / Completed / Verified: <b>'+(ts.length-open.length)+'</b></div></div>'+
-   '<div class="owner-report-card"><h3>Inventory Report</h3><div class="metric">'+inv.length+'</div><div class="owner-report-meta">Total stock units: <b>'+inv.reduce((n,x)=>n+Number(x.stock_qty||0),0).toLocaleString()+'</b><br>Low stock items: <b>'+low.length+'</b></div></div>'+
-   '<div class="owner-report-card"><h3>Completion Report</h3><div class="metric">'+reps.length+'</div><div class="owner-report-meta">Pending verification: <b>'+pending.length+'</b><br>Approved: <b>'+approved.length+'</b><br>Rework: <b>'+rework.length+'</b></div></div></div>'+
-   '<div class="card"><h3>ISP-wise Operations Summary</h3>'+table(["ISP","Tickets","Open Tickets","Inventory Items","Completion Reports","Pending Reports"],byIsp)+'</div>'+
-   '<div class="card"><h3>Owner Portal</h3><p class="muted">အသေးစိတ် Ticket၊ Inventory နဲ့ Completion Report တွေကို ISP Admin Portal ထဲဝင်ပြီး စစ်ဆေးနိုင်ပါတယ်။</p><button onclick="window.go(\'owner\')">ISP Management & Admin Login</button></div>';
+  for(const r of [clientsRes,subsRes,membersRes,usageRes])if(r.error)throw r.error;
+  const ownerClients=clientsRes.data||[],allSubs=subsRes.data||[],activeAdmins=membersRes.data||[],usageRows=usageRes.data||[];
+  const latestSub={};allSubs.forEach(s=>{if(!latestSub[s.isp_id])latestSub[s.isp_id]=s;});
+  const now=Date.now(),sevenDays=now+7*86400000;
+  const ispRows=ownerClients.map(c=>{
+   const sub=latestSub[c.isp_id]||null,adminCount=activeAdmins.filter(m=>m.isp_id===c.isp_id).length;
+   const used=Number((usageRows.find(u=>u.isp_id===c.isp_id)||{}).tickets_created||0);
+   const plan=String(c.plan_assigned||"STARTER").toUpperCase();
+   const isStarter=plan==="STARTER"||plan==="FREE"||plan==="FREE PLAN";
+   const limit=isStarter?1000:null,remaining=limit===null?null:Math.max(0,limit-used);
+   const expiry=sub?.ends_at?new Date(sub.ends_at):null;
+   const status=!sub?"NO SUBSCRIPTION":(String(sub.status||"").toLowerCase()==="active"&&(!expiry||expiry.getTime()>=now)?"ACTIVE":(expiry&&expiry.getTime()<now?"EXPIRED":String(sub.status||"UNKNOWN").toUpperCase()));
+   const expiring=expiry&&expiry.getTime()>=now&&expiry.getTime()<=sevenDays;
+   return {c,sub,adminCount,used,plan,limit,remaining,expiry,status,expiring};
+  });
+  const activeCount=ispRows.filter(x=>x.status==="ACTIVE").length;
+  const expiredCount=ispRows.filter(x=>x.status==="EXPIRED").length;
+  const noSubCount=ispRows.filter(x=>x.status==="NO SUBSCRIPTION").length;
+  const expiringCount=ispRows.filter(x=>x.expiring).length;
+  const noAdminCount=ispRows.filter(x=>x.adminCount===0).length;
+  const starterNear=ispRows.filter(x=>x.limit!==null&&x.used>=800);
+  const alertItems=[];
+  if(expiredCount)alertItems.push('<li><b>'+expiredCount+'</b> ISP subscription သက်တမ်းကုန်နေပါတယ်။</li>');
+  if(expiringCount)alertItems.push('<li><b>'+expiringCount+'</b> ISP subscription သည် ၇ ရက်အတွင်း သက်တမ်းကုန်ပါမယ်။</li>');
+  if(noSubCount)alertItems.push('<li><b>'+noSubCount+'</b> ISP တွင် Subscription မရှိသေးပါ။</li>');
+  if(noAdminCount)alertItems.push('<li><b>'+noAdminCount+'</b> ISP တွင် Active Admin မရှိပါ။</li>');
+  if(starterNear.length)alertItems.push('<li><b>'+starterNear.length+'</b> Starter ISP သည် လစဉ် Ticket Limit ၏ ၈၀% ကျော် အသုံးပြုပြီးပါပြီ။</li>');
+  const ispTable=ispRows.map(x=>'<tr><td><b>'+esc(x.c.isp_name||x.c.isp_id)+'</b><div class="small muted">'+esc(x.c.isp_id)+'</div></td><td>'+esc(x.plan)+'</td><td><span class="pill">'+esc(x.status)+'</span></td><td>'+(x.expiry?x.expiry.toLocaleDateString():"—")+'</td><td>'+x.adminCount+'</td><td>'+(x.limit===null?x.used.toLocaleString()+" / Unlimited":x.used.toLocaleString()+" / "+x.limit.toLocaleString())+'</td><td>'+(x.limit===null?"Unlimited":x.remaining.toLocaleString()+" left")+'</td></tr>').join("");
+  const expiringRows=ispRows.filter(x=>x.status==="EXPIRED"||x.expiring||x.status==="NO SUBSCRIPTION");
+  const attentionTable=expiringRows.length?table(["ISP","Subscription","End Date"],expiringRows.map(x=>'<tr><td>'+esc(x.c.isp_name||x.c.isp_id)+'</td><td>'+esc(x.status)+'</td><td>'+(x.expiry?x.expiry.toLocaleDateString():"—")+'</td></tr>').join("")):'<p class="muted">Subscription သတိပေးရန် မရှိပါ။</p>';
+  $("dashboard").innerHTML=
+   '<div class="grid">'+metric("Total ISPs",ownerClients.length)+metric("Active Subscriptions",activeCount)+metric("Expired Subscriptions",expiredCount)+metric("Active ISP Admins",activeAdmins.length)+'</div>'+
+   '<div class="owner-report-grid">'+
+    '<div class="owner-report-card"><h3>ISP Attention</h3><div class="metric">'+(expiredCount+expiringCount+noSubCount)+'</div><div class="owner-report-meta">Expired: <b>'+expiredCount+'</b><br>Expiring in 7 days: <b>'+expiringCount+'</b><br>No subscription: <b>'+noSubCount+'</b></div></div>'+
+    '<div class="owner-report-card"><h3>Admin Account Health</h3><div class="metric">'+activeAdmins.length+'</div><div class="owner-report-meta">Active ISP Admin accounts<br>ISPs without an active Admin: <b>'+noAdminCount+'</b></div></div>'+
+    '<div class="owner-report-card"><h3>Monthly Ticket Usage</h3><div class="metric">'+usageRows.reduce((n,x)=>n+Number(x.tickets_created||0),0).toLocaleString()+'</div><div class="owner-report-meta">All ISP tickets created this month<br>Starter limit: <b>1,000 / ISP / month</b><br>Growth and higher plans: <b>Unlimited</b></div></div>'+
+   '</div>'+
+   '<div class="card"><h3>Platform Alerts</h3>'+(alertItems.length?'<ul>'+alertItems.join("")+'</ul>':'<p class="muted">လက်ရှိ အရေးကြီးသတိပေးချက် မရှိပါ။</p>')+'</div>'+
+   '<div class="card"><h3>ISP Management Overview</h3><p class="small muted">လစဉ် Ticket အသုံးပြုမှုသည် '+usageMonth+' မှ စတင်တွက်ချက်ထားသည်။ Starter Plan သာ 1,000 Ticket limit ဖြင့် ပြထားသည်။</p>'+table(["ISP","Plan","Subscription","Ends At","Active Admins","Monthly Tickets","Remaining"],ispTable)+'</div>'+
+   '<div class="card"><h3>Subscription Follow-up</h3>'+attentionTable+'</div>'+
+   '<div class="card"><h3>Owner Quick Actions</h3><p class="muted">ISP Admin၊ Subscription နဲ့ Plan စီမံခန့်ခွဲမှုများကို အောက်ပါနေရာများမှ ဆက်လုပ်နိုင်ပါတယ်။</p><div class="actions"><button onclick="window.go(\'owner\')">ISP & Admin Management</button><button class="secondary" onclick="window.go(\'plans\')">Plans & Packages</button></div></div>';
   return;
  }
  const isField=state.member?.role==="field";
