@@ -45,7 +45,6 @@ function syncBackup() {
     for (const job of jobs) {
       try {
         const book = ensureSpreadsheet_(job.isp_id);
-        syncAdminViewer_(job.isp_id, book.id);
         applyRecord_(book.id, job);
         api_("google_sheet_backup_queue?id=eq." + job.id, "patch", {
           processed_at:new Date().toISOString(), attempts:Number(job.attempts || 0)+1, last_error:null
@@ -111,7 +110,10 @@ function syncAdminViewer_(ispId, spreadsheetId) {
     if (user.getResponseCode() >= 200 && user.getResponseCode() < 300) current = String(JSON.parse(user.getContentText()).email || "").trim().toLowerCase();
   }
   const file = DriveApp.getFileById(spreadsheetId);
-  if (current && current !== CFG.OWNER_EMAIL.toLowerCase()) file.addViewer(current);
+  if (current && current !== CFG.OWNER_EMAIL.toLowerCase()) {
+    const alreadyViewer = file.getViewers().some(u => String(u.getEmail() || "").toLowerCase() === current);
+    if (!alreadyViewer) file.addViewer(current);
+  }
   if (previous && previous.toLowerCase() !== current && previous.toLowerCase() !== CFG.OWNER_EMAIL.toLowerCase()) {
     try { file.removeViewer(previous); } catch (e) { console.warn("Could not remove old viewer " + previous + ": " + e); }
   }
