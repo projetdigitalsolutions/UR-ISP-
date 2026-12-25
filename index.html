@@ -380,10 +380,14 @@ async function renderTickets(){
  $("ticketTable").onclick=async e=>{
   const btn=e.target.closest("[data-ticket-close]");if(!btn)return;
   const id=btn.dataset.ticketClose,t=data.find(x=>x.id===id);if(!t)return;
-  const choices="1. Customer line restored\\n2. DN / SN Down repaired\\n3. Other issue resolved";
-  const selected=window.prompt("Ticket ပိတ်ရသည့် အကြောင်းရင်းကို ရွေးပါ။\\n"+choices+"\\n\\n1, 2 သို့မဟုတ် 3 ထည့်ပါ။","1");
+  const isInstall=String(t.issue_type||"").trim().toUpperCase()==="INSTALL";
+  if(isInstall&&!["VERIFIED","COMPLETED"].includes(String(t.status||"").toUpperCase())){
+   msg("INSTALL Ticket ကို အရင် Installation ပြီးစီးပြီး VERIFIED ဖြစ်အောင် စစ်ဆေးပါ။ ပြီးမှ Closed လုပ်နိုင်ပါတယ်။","error");return;
+  }
+  const choices=isInstall?"1. Installation completed and verified\\n2. Other issue resolved":"1. Customer line restored\\n2. DN / SN Down repaired\\n3. Other issue resolved";
+  const selected=window.prompt("Ticket ပိတ်ရသည့် အကြောင်းရင်းကို ရွေးပါ။\\n"+choices+"\\n\\n"+(isInstall?"1 သို့မဟုတ် 2":"1, 2 သို့မဟုတ် 3")+" ထည့်ပါ။","1");
   if(selected===null)return;
-  const reasonMap={"1":"Customer line restored","2":"DN / SN Down repaired","3":"Other issue resolved"};
+  const reasonMap=isInstall?{"1":"Installation completed and verified","2":"Other issue resolved"}:{"1":"Customer line restored","2":"DN / SN Down repaired","3":"Other issue resolved"};
   const reason=reasonMap[String(selected).trim()];
   if(!reason){msg("အကြောင်းရင်း 1, 2, 3 ထဲမှ ရွေးပါ။","error");return;}
   const detail=window.prompt("ပြုပြင်ပြီးစီးမှု မှတ်ချက် (မဖြည့်လည်းရပါသည်)","");if(detail===null)return;
@@ -399,7 +403,7 @@ async function renderTickets(){
   }catch(err){btn.disabled=false;msg(await readableError(err),"error");}
  };
 }
-function ticketTable(data){const canClose=state.owner||state.member?.role==="admin";return table(["Customer","Phone","Type","Priority","Status","Assigned","Created",...(canClose?["Admin Action"]:[])],data.map(t=>`<tr><td>${esc(t.customer_name)}</td><td>${esc(t.phone)}</td><td>${esc(t.issue_type)}</td><td>${esc(t.priority||"Normal")}</td><td><span class="pill">${esc(t.status)}</span></td><td>${esc(state.assignedDisplayNames?.[t.assigned_to_user_id||t.assigned_to]|| (t.assigned_to_user_id||t.assigned_to ? "Field Staff" : "Unassigned"))}</td><td>${new Date(t.created_at).toLocaleString()}</td>${canClose?'<td>'+(String(t.status||"").toUpperCase()==="CLOSED"?'—':'<button type="button" class="secondary" data-ticket-close="'+esc(t.id)+'">Close Ticket</button>')+'</td>':''}</tr>`).join(""));}
+function ticketTable(data){const canClose=state.owner||state.member?.role==="admin";return table(["Customer","Phone","Type","Priority","Status","Assigned","Created",...(canClose?["Admin Action"]:[])],data.map(t=>`<tr><td>${esc(t.customer_name)}</td><td>${esc(t.phone)}</td><td>${esc(t.issue_type)}</td><td>${esc(t.priority||"Normal")}</td><td><span class="pill">${esc(t.status)}</span></td><td>${esc(state.assignedDisplayNames?.[t.assigned_to_user_id||t.assigned_to]|| (t.assigned_to_user_id||t.assigned_to ? "Field Staff" : "Unassigned"))}</td><td>${new Date(t.created_at).toLocaleString()}</td>${canClose?'<td>'+(String(t.status||"").toUpperCase()==="CLOSED"?'—':(String(t.issue_type||"").toUpperCase()==="INSTALL"&&!["VERIFIED","COMPLETED"].includes(String(t.status||"").toUpperCase())?'<span class="small muted">Verify before closing</span>':'<button type="button" class="secondary" data-ticket-close="'+esc(t.id)+'">Close Ticket</button>'))+'</td>':''}</tr>`).join(""));}
 async function renderIntake(){
  const [allCustomers,packageResult,assignedTicketRows]=await Promise.all([rows("customers"),db.from("internet_packages").select("id,package_name,speed_mbps,monthly_price,installation_fee").eq("isp_id",state.member.isp_id).eq("is_active",true).order("speed_mbps"),rows("tickets")]);
  const customers=(allCustomers||[]).filter(c=>String(c.status||"").toUpperCase()!=="TERMINATED");
