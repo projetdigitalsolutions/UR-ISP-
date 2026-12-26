@@ -26,14 +26,17 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish build identifier
-        env:
-          BUILD_SHA: ${{ github.sha }}
         run: |
           python - <<'PY'
-          import json, os
+          import json, re
           from datetime import datetime, timezone
+          with open("index.html", encoding="utf-8") as source:
+              html = source.read()
+          match = re.search(r'const APP_BUILD_VERSION="([^"]+)";', html)
+          if not match:
+              raise SystemExit("APP_BUILD_VERSION was not found in index.html")
           version = {
-              "version": os.environ["BUILD_SHA"],
+              "version": match.group(1),
               "updated_at": datetime.now(timezone.utc).isoformat()
           }
           with open("version.json", "w", encoding="utf-8") as f:
