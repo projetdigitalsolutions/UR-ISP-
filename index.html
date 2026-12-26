@@ -136,7 +136,7 @@ window.addEventListener("appinstalled",()=>{installButton.hidden=true;});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("Service worker registration failed",error)));}
 
 // Build identifier is embedded so a newly opened app can compare against version.json.
-const APP_BUILD_VERSION="20261226-finance-customer-search-package-7";;
+const APP_BUILD_VERSION="20261226-coin-packages-owner-edit-8";;
 // Safe application update monitor. It only notifies; it never reloads automatically.
 (async()=>{
  const currentBuild=APP_BUILD_VERSION;
@@ -954,7 +954,7 @@ async function renderPlans(){
   $("cancelCoinPackageEdit").onclick=clear;
   window.editCoinPackage=id=>{const x=packages.data.find(z=>z.id===id);if(!x)return;$("coinPackageId").value=x.id;$("coinPackageName").value=x.package_name;$("coinPackagePaid").value=x.paid_credits??(x.credits-(x.bonus_credits||0));$("coinPackageBonus").value=x.bonus_credits||0;$("coinPackagePrice").value=x.price;$("coinPackageTotal").value=x.credits;$("saveCoinPackage").textContent="Update Package";form.scrollIntoView({behavior:"smooth",block:"center"});};
   window.toggleCoinPackage=async(id,active)=>{try{const {error}=await db.from("credit_packages").update({is_active:active}).eq("id",id);if(error)throw error;msg(active?"Package ပြန်ဖွင့်ပြီးပါပြီ။":"Package ကို Disable လုပ်ပြီးပါပြီ။","success");await renderPlans();}catch(e){msg(await readableError(e),"error");}};
-  form.onsubmit=async e=>{e.preventDefault();try{const id=$("coinPackageId").value,paidCoins=Number(paid.value),bonusCoins=Number(bonus.value),total=paidCoins+bonusCoins,price=Number($("coinPackagePrice").value),packageName=$("coinPackageName").value.trim();if(!packageName||paidCoins<1||bonusCoins<0||price<0||!Number.isSafeInteger(total)||!Number.isSafeInteger(price))throw new Error("Package အချက်အလက်များကို မှန်ကန်စွာ ဖြည့်ပါ။");const payload={package_name:packageName,paid_credits:paidCoins,bonus_credits:bonusCoins,credits:total,price,currency:"MMK"};const result=id?await db.from("credit_packages").update(payload).eq("id",id):await db.from("credit_packages").insert({...payload,is_active:true});if(result.error)throw result.error;msg(id?"Coin Package ပြင်ဆင်ပြီးပါပြီ။":"Coin Package အသစ်ထည့်ပြီးပါပြီ။","success");await renderPlans();}catch(err){msg(await readableError(err),"error");}};
+  form.onsubmit=async e=>{e.preventDefault();try{const id=$("coinPackageId").value,paidCoins=Number(paid.value),bonusCoins=Number(bonus.value),total=paidCoins+bonusCoins,price=Number($("coinPackagePrice").value),packageName=$("coinPackageName").value.trim();if(!packageName||paidCoins<1||bonusCoins<0||price<1||!Number.isSafeInteger(total)||!Number.isSafeInteger(price))throw new Error("Package အချက်အလက်များကို မှန်ကန်စွာ ဖြည့်ပါ။ Paid Coin နှင့် ဈေးနှုန်းသည် 1 ထက်မနည်းရပါ။");const duplicate=packages.data.some(x=>x.id!==id&&String(x.package_name||"").trim().toLowerCase()===packageName.toLowerCase());if(duplicate)throw new Error("ဒီ Package အမည် ရှိပြီးသားဖြစ်ပါတယ်။ အခြားအမည်သုံးပါ။");const payload={package_name:packageName,paid_credits:paidCoins,bonus_credits:bonusCoins,credits:total,price,currency:"MMK"};const result=id?await db.from("credit_packages").update(payload).eq("id",id):await db.from("credit_packages").insert({...payload,is_active:true});if(result.error)throw result.error;msg(id?"Coin Package ပြင်ဆင်ပြီးပါပြီ။":"Coin Package အသစ်ထည့်ပြီးပါပြီ။","success");await renderPlans();}catch(err){msg(await readableError(err),"error");}};
  }
 }
 
