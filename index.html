@@ -139,7 +139,7 @@ if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.se
 const APP_BUILD_VERSION="20261226-viber-chat-shortcut-2";
 // Safe application update monitor. It only notifies; it never reloads automatically.
 (async()=>{
- let currentBuild=null;
+ const currentBuild=APP_BUILD_VERSION;
  let latestBuild=null;
  const notice=document.getElementById("appUpdateNotice");
  const fetchBuild=async()=>{
@@ -148,7 +148,6 @@ const APP_BUILD_VERSION="20261226-viber-chat-shortcut-2";
    if(!response.ok)return;
    const data=await response.json();
    if(!data?.version)return;
-   if(currentBuild===null){currentBuild=data.version;return;}
    if(data.version!==currentBuild){
     latestBuild=data.version;
     notice?.classList.add("show");
