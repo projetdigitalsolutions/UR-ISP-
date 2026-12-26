@@ -1081,7 +1081,7 @@ async function renderReports(){
  const btn=$("adminGenerateReport"),status=$("adminReportStatus");
  const getRange=()=>{const from=$("adminReportFrom").value,to=$("adminReportTo").value;if(from&&to&&from>to)throw new Error("From Date သည် To Date ထက် မကျော်ရပါ။");return {from,to};};
  const dateQuery=(q,column,range)=>{if(range.from)q=q.gte(column,range.from);if(range.to)q=q.lt(column,new Date(new Date(range.to+"T00:00:00").getTime()+86400000).toISOString());return q;};
- const rows=async(table,range,column)=>{let q=db.from(table).select("*").eq("isp_id",isp).order(column||"created_at",{ascending:false});if(range&&column)q=dateQuery(q,column,range);return await fetchAllPages(()=>q);};
+ const rows=async(table,range,column)=>await fetchAllPages(()=>{let q=db.from(table).select("*").eq("isp_id",isp).order(column||"created_at",{ascending:false});if(range&&column)q=dateQuery(q,column,range);return q;});
  const makeWorkbook=(sheets,filename)=>{const wb=XLSX.utils.book_new();for(const [name,data] of sheets){const safe=Array.isArray(data)&&data.length?data:[{Info:"No records"}];XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(safe),name.slice(0,31));}XLSX.writeFile(wb,filename);};
  btn.onclick=async()=>{if(btn.disabled)return;try{btn.disabled=true;status.textContent="Report Data စုဆောင်းနေပါသည်...";const type=$("adminReportType").value,range=getRange();let sheets=[],filename="UR-ISP-Report.xlsx";
   if(type==="CUSTOMER_LIST"){sheets=[["Customers",await rows("customers",null,"customer_code")]];filename="UR-ISP-Customer-List.xlsx";}
