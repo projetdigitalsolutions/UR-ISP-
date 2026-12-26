@@ -136,7 +136,7 @@ window.addEventListener("appinstalled",()=>{installButton.hidden=true;});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("Service worker registration failed",error)));}
 
 // Build identifier is embedded so a newly opened app can compare against version.json.
-const APP_BUILD_VERSION="20261226-viber-chat-shortcut-3";
+const APP_BUILD_VERSION="20261226-viber-chat-shortcut-4";
 // Safe application update monitor. It only notifies; it never reloads automatically.
 (async()=>{
  const currentBuild=APP_BUILD_VERSION;
@@ -154,9 +154,23 @@ const APP_BUILD_VERSION="20261226-viber-chat-shortcut-3";
    }
   }catch(error){console.warn("App version check unavailable",error);}
  };
- document.getElementById("applyAppUpdate")?.addEventListener("click",()=>{
+ document.getElementById("applyAppUpdate")?.addEventListener("click",async()=>{
   if(!confirm("လက်ရှိ Form / Ticket / Payment လုပ်ဆောင်မှုများကို Save လုပ်ပြီးပြီလား? Save မလုပ်ရသေးပါက Cancel နှိပ်ပါ။ Save ပြီးမှ OK နှိပ်၍ Update လုပ်ပါ။"))return;
-  location.reload();
+  const button=document.getElementById("applyAppUpdate");
+  if(button){button.disabled=true;button.textContent="Update လုပ်နေသည်...";}
+  try{
+   if("serviceWorker" in navigator){
+    const registrations=await navigator.serviceWorker.getRegistrations();
+    await Promise.all(registrations.map(registration=>registration.unregister()));
+   }
+   if("caches" in window){
+    const keys=await caches.keys();
+    await Promise.all(keys.map(key=>caches.delete(key)));
+   }
+  }catch(error){console.warn("App cache cleanup:",error);}
+  const url=new URL("./",location.href);
+  url.searchParams.set("app_update",String(Date.now()));
+  location.replace(url.toString());
  });
  document.getElementById("laterAppUpdate")?.addEventListener("click",()=>notice?.classList.remove("show"));
  await fetchBuild();
