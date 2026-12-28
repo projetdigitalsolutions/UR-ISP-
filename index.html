@@ -138,7 +138,7 @@ window.addEventListener("appinstalled",()=>{installButton.hidden=true;});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("Service worker registration failed",error)));}
 
 // Build identifier is embedded so a newly opened app can compare against version.json.
-const APP_BUILD_VERSION="20261228-service-invoice-close-button-fix-41";;;;
+const APP_BUILD_VERSION="20261228-ticket-pppoe-visible-all-roles-42";;;;
 // Safe application update monitor. It only notifies; it never reloads automatically.
 (async()=>{
  const currentBuild=APP_BUILD_VERSION;
@@ -454,7 +454,7 @@ async function loadAssignedDisplayNames(data){
  state.assignedDisplayNames=Object.fromEntries((staffNames||[]).map(p=>[p.user_id,String(p.display_name||"").trim()]).filter(x=>x[1]));
 }
 async function renderTickets(){
- const data=await rows("tickets");state.tickets=data;await loadAssignedDisplayNames(data);
+ const [ticketData,pppoeCustomers]=await Promise.all([rows("tickets"),rows("customers")]);const pppoeByCustomer=Object.fromEntries((pppoeCustomers||[]).map(x=>[x.id,x.pppoe_username||""]));const data=ticketData.map(t=>({...t,pppoe_username:pppoeByCustomer[t.customer_id]||t.pppoe_username||""}));state.tickets=data;await loadAssignedDisplayNames(data);
  const openStatuses=["COMPLETED","VERIFIED","CLOSED"];
  const zones=[...new Set(data.map(t=>String(t.zone||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
  $("tickets").innerHTML=`<div class="card"><h3>Ticket List</h3><div class="toolbar"><input id="ticketSearch" placeholder="Search customer / phone / ticket"><select id="ticketFilter"><option value="">All status</option><option>OPEN</option><option>ASSIGNED</option><option>ACKNOWLEDGED</option><option>IN_PROGRESS</option><option>COMPLETED</option><option>VERIFIED</option><option>REWORK</option><option>CLOSED</option></select><select id="ticketZoneFilter"><option value="">All Wards / Zones</option>${zones.map(z=>'<option value="'+esc(z)+'">'+esc(z)+'</option>').join("")}</select><button class="secondary" id="ticketCsv">Export CSV</button></div><div id="ticketTypeSummary" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0"></div><div id="ticketTable">${ticketTable(data)}</div></div>`;
@@ -510,8 +510,8 @@ async function renderTickets(){
 }
 function ticketTable(data){
  const canClose=state.owner||state.member?.role==="admin";
- const rows=data.map(t=>'<tr><td>'+esc(t.customer_name)+'</td><td>'+esc(t.phone)+'</td><td>'+esc(t.address||"-")+'</td><td>'+esc(t.zone||"-")+'</td><td>'+esc(t.issue_type)+'</td><td>'+esc(t.priority||"Normal")+'</td><td><span class="pill">'+esc(t.status)+'</span></td><td>'+esc(state.assignedDisplayNames?.[t.assigned_to_user_id||t.assigned_to]|| (t.assigned_to_user_id||t.assigned_to ? "Field Staff" : "Unassigned"))+'</td><td>'+new Date(t.created_at).toLocaleString()+'</td>'+(canClose?'<td><div class="actions"><button type="button" class="secondary" data-ticket-delete="'+esc(t.id)+'">Delete</button>'+(String(t.status||"").toUpperCase()==="CLOSED"?'':(String(t.issue_type||"").toUpperCase()==="INSTALL"&&!["VERIFIED","COMPLETED"].includes(String(t.status||"").toUpperCase())?'<span class="small muted">Verify before closing</span>':'<button type="button" class="secondary" data-ticket-close="'+esc(t.id)+'">Close Ticket</button>'))+'</div></td>':'')+'</tr>').join("");
- return table(["Customer","Phone","Address","Ward / Zone","Type","Priority","Status","Assigned","Created",...(canClose?["Admin Action"]:[])],rows);
+ const rows=data.map(t=>'<tr><td>'+esc(t.customer_name)+'</td><td>'+esc(t.phone)+'</td><td>'+esc(t.pppoe_username||"-")+'</td><td>'+esc(t.address||"-")+'</td><td>'+esc(t.zone||"-")+'</td><td>'+esc(t.issue_type)+'</td><td>'+esc(t.priority||"Normal")+'</td><td><span class="pill">'+esc(t.status)+'</span></td><td>'+esc(state.assignedDisplayNames?.[t.assigned_to_user_id||t.assigned_to]|| (t.assigned_to_user_id||t.assigned_to ? "Field Staff" : "Unassigned"))+'</td><td>'+new Date(t.created_at).toLocaleString()+'</td>'+(canClose?'<td><div class="actions"><button type="button" class="secondary" data-ticket-delete="'+esc(t.id)+'">Delete</button>'+(String(t.status||"").toUpperCase()==="CLOSED"?'':(String(t.issue_type||"").toUpperCase()==="INSTALL"&&!["VERIFIED","COMPLETED"].includes(String(t.status||"").toUpperCase())?'<span class="small muted">Verify before closing</span>':'<button type="button" class="secondary" data-ticket-close="'+esc(t.id)+'">Close Ticket</button>'))+'</div></td>':'')+'</tr>').join("");
+ return table(["Customer","Phone","PPPoE ID","Address","Ward / Zone","Type","Priority","Status","Assigned","Created",...(canClose?["Admin Action"]:[])],rows);
 }
 async function renderIntake(){
  const [allCustomers,packageResult,assignedTicketRows]=await Promise.all([rows("customers"),db.from("internet_packages").select("id,package_name,speed_mbps,monthly_price,installation_fee").eq("isp_id",state.member.isp_id).eq("is_active",true).order("speed_mbps"),rows("tickets")]);
@@ -589,7 +589,7 @@ async function renderIntake(){
   suggestions.classList.remove("hidden");
  };
  suggestions.onclick=e=>{const b=e.target.closest(".customer-pick");if(!b)return;const c=customers.find(x=>x.id===b.dataset.id);if(c)chooseCustomer(c);};
- const ticketRows=await rows("tickets");
+ const ticketRowsRaw=await rows("tickets");const pppoeByCustomer=Object.fromEntries(customers.map(x=>[x.id,x.pppoe_username||""]));const ticketRows=ticketRowsRaw.map(t=>({...t,pppoe_username:pppoeByCustomer[t.customer_id]||t.pppoe_username||""}));
  const draw=arr=>$("intakeTable").innerHTML=ticketTable(arr);
  draw(ticketRows);
  $("intakeSearch").oninput=e=>draw(ticketRows.filter(x=>JSON.stringify(x).toLowerCase().includes(e.target.value.toLowerCase())));
@@ -625,7 +625,7 @@ async function renderInventory(){
 }
 function inventoryTable(data){return table(["Category","Item","SKU","Stock","Unit","Low Stock"],data.map(i=>`<tr><td>${esc(i.category||"Other")}</td><td>${esc(i.item_name)}</td><td>${esc(i.sku)}</td><td><b>${i.stock_qty}</b></td><td>${esc(i.unit)}</td><td>${i.stock_qty<=i.low_stock_alert?'<span class="pill bad">LOW</span>':"OK"}</td></tr>`).join(""));}
 async function renderField(){
- const allTickets=await rows("tickets");state.assignedDisplayNames={[state.user.id]:String(state.profile?.display_name||state.user.email||"You")};
+ const [ticketRows,pppoeCustomers]=await Promise.all([rows("tickets"),rows("customers")]);const pppoeByCustomer=Object.fromEntries((pppoeCustomers||[]).map(x=>[x.id,x.pppoe_username||""]));const allTickets=ticketRows.map(t=>({...t,pppoe_username:pppoeByCustomer[t.customer_id]||t.pppoe_username||""}));state.assignedDisplayNames={[state.user.id]:String(state.profile?.display_name||state.user.email||"You")};
  const jobs=allTickets.filter(t=>!["COMPLETED","CLOSED","VERIFIED"].includes(String(t.status||"").toUpperCase())&&(t.assigned_to_user_id===state.user.id||t.assigned_to===state.user.id));
  const {data:inv,error:invError}=await db.rpc("field_material_catalog");if(invError)throw invError;
  const {data:fieldPackages,error:packageError}=await db.from("internet_packages").select("id,package_name,speed_mbps").eq("isp_id",state.member.isp_id);if(packageError)throw packageError;
@@ -640,9 +640,9 @@ async function renderField(){
    if(["OPEN","ASSIGNED","REWORK"].includes(String(t.status||"").toUpperCase()))action='<button onclick="window.updateFieldStatus(\''+t.id+'\',\'ACKNOWLEDGED\')">Acknowledge</button>';
    else if(t.status==="ACKNOWLEDGED")action='<button onclick="window.updateFieldStatus(\''+t.id+'\',\'IN_PROGRESS\')">Start Work</button>';
    else if(t.status==="IN_PROGRESS")action='<button onclick="window.openReport(\''+t.id+'\')">Submit Report</button>';
-   return '<tr><td>'+esc(t.customer_name)+'</td><td>'+esc(t.phone||"—")+'</td><td>'+esc(packageById[t.internet_package_id]||"—")+'</td><td>'+esc(String(t.issue_type||"").toUpperCase()==="INSTALL"?(t.reserved_customer_code||"—"):"—")+'</td><td>'+esc(t.issue_type)+'</td><td>'+esc(t.priority||"Normal")+'</td><td>'+esc(t.zone||"")+'<br>'+esc(t.address||"")+'</td><td>'+esc(state.assignedDisplayNames?.[t.assigned_to_user_id||t.assigned_to]||"You")+'</td><td><span class="pill">'+esc(t.status)+'</span></td><td>'+action+'</td></tr>';
+   return '<tr><td>'+esc(t.customer_name)+'</td><td>'+esc(t.phone||"—")+'</td><td>'+esc(t.pppoe_username||"—")+'</td><td>'+esc(packageById[t.internet_package_id]||"—")+'</td><td>'+esc(String(t.issue_type||"").toUpperCase()==="INSTALL"?(t.reserved_customer_code||"—"):"—")+'</td><td>'+esc(t.issue_type)+'</td><td>'+esc(t.priority||"Normal")+'</td><td>'+esc(t.zone||"")+'<br>'+esc(t.address||"")+'</td><td>'+esc(state.assignedDisplayNames?.[t.assigned_to_user_id||t.assigned_to]||"You")+'</td><td><span class="pill">'+esc(t.status)+'</span></td><td>'+action+'</td></tr>';
   }).join("");
-  $("fieldTicketTable").innerHTML=table(["Customer","Phone","Internet Plan","New Customer ID","Type","Priority","Location","Field User","Status","Action"],jobRows);
+  $("fieldTicketTable").innerHTML=table(["Customer","Phone","PPPoE ID","Internet Plan","New Customer ID","Type","Priority","Location","Field User","Status","Action"],jobRows);
  };
  $("field").innerHTML='<div class="card"><h3>Field Jobs</h3><div class="small muted">သင့် Account သို့ Assign လုပ်ထားသော Job များကိုသာ ပြသထားပါသည်။ အခြား Field Staff ၏ Ticket များကို မမြင်နိုင်ပါ။</div><div class="toolbar"><select id="fieldZoneFilter"><option value="">All Wards / Zones</option>'+zones.map(z=>'<option value="'+esc(z)+'">'+esc(z)+'</option>').join("")+'</select></div><div id="fieldTicketSummary" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0"></div><div id="fieldTicketTable"></div></div><div id="fieldReportCard" class="card hidden"></div>';
  $("fieldZoneFilter").onchange=()=>drawJobs(jobs.filter(t=>!$("fieldZoneFilter").value||String(t.zone||"").trim()===$("fieldZoneFilter").value));
