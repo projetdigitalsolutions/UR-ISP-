@@ -138,7 +138,7 @@ window.addEventListener("appinstalled",()=>{installButton.hidden=true;});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("Service worker registration failed",error)));}
 
 // Build identifier is embedded so a newly opened app can compare against version.json.
-const APP_BUILD_VERSION="20261228-customer-bulk-type-removed-29";;;;
+const APP_BUILD_VERSION="20261228-field-jobs-admin-hidden-30";;;;
 // Safe application update monitor. It only notifies; it never reloads automatically.
 (async()=>{
  const currentBuild=APP_BUILD_VERSION;
@@ -215,7 +215,7 @@ $("rememberUsername").addEventListener("change",()=>{
 $("email").addEventListener("input",()=>{if($("rememberUsername").checked)localStorage.setItem(REMEMBER_USERNAME_KEY,$("email").value.trim());});
 const state={user:null,profile:null,member:null,client:null,plan:null,subscription:null,permissions:{},entitlements:{},owner:false,customers:[],tickets:[],inventory:[],members:[]};
 const roleNames={owner:"Platform Owner",admin:"ISP Admin",intake:"Intake",field:"Field"};
-const navItems=[["dashboard","Dashboard",["owner","admin","intake","field"]],["owner","ISP & Subscription",["owner"]],["plans","Plans & Packages",["owner"]],["internetPackages","Internet Packages",["admin"]],["customers","Customers",["admin","intake"]],["tickets","All Tickets",["admin","intake"]],["completion","Completion Reports",["admin"]],["intake","Intake Desk",["admin","intake"]],["field","Field Jobs",["admin","field"]],["inventory","Inventory",["admin","intake"]],["members","Users & Permissions",["admin"]],["finance","Finance Ledger",["admin","intake"]],["reports","Credits & Reports",["admin"]],["auditLogs","Update Logs",["owner","admin"]],["billingSettings","Billing Rules",["admin"]]];
+const navItems=[["dashboard","Dashboard",["owner","admin","intake","field"]],["owner","ISP & Subscription",["owner"]],["plans","Plans & Packages",["owner"]],["internetPackages","Internet Packages",["admin"]],["customers","Customers",["admin","intake"]],["tickets","All Tickets",["admin","intake"]],["completion","Completion Reports",["admin"]],["intake","Intake Desk",["admin","intake"]],["field","Field Jobs",["field"]],["inventory","Inventory",["admin","intake"]],["members","Users & Permissions",["admin"]],["finance","Finance Ledger",["admin","intake"]],["reports","Credits & Reports",["admin"]],["auditLogs","Update Logs",["owner","admin"]],["billingSettings","Billing Rules",["admin"]]];
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function msg(text,type=""){const el=$("globalMessage");el.textContent=text;el.className="notice "+type;}
 function clearMsg(){$("globalMessage").className="notice hidden";}
