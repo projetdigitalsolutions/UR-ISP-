@@ -922,12 +922,12 @@ async function ownerCreateIspBackup(ispId,ispName){
  set("Database Records စုဆောင်းနေပါသည်...");
  const wb=XLSX.utils.book_new(),counts={},allRows={};let total=0;
  for(const [table,sheet] of OWNER_BACKUP_TABLES){set("Backup လုပ်နေပါသည်: "+sheet);const rows=await ownerFetchAll(table,ispId);allRows[table]=rows;counts[table]=rows.length;total+=rows.length;const safe=rows.length?rows:[{Info:"No records"}];XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(safe),sheet.slice(0,31));}
- set("Protected backup tables ကို Secure Server မှ စုဆောင်းနေပါသည်...");
- const {data:internalBackup,error:internalBackupError}=await db.functions.invoke("manage-isp-users",{body:{action:"owner_export_isp_backup_data",isp_id:ispId}});
- if(internalBackupError)throw new Error("Secure backup export: "+await readableError(internalBackupError));
- if(internalBackup?.error)throw new Error(internalBackup.error);
  for(const [table,sheet] of [["google_sheet_backup_isps","Google Sheets ISP Settings"],["google_sheet_backup_queue","Google Sheets Queue"],["report_order_lot_debits","Report Credit Debits"]]){
-  const rows=internalBackup?.tables?.[table]||[];allRows[table]=rows;counts[table]=rows.length;total+=rows.length;
+  set("Protected backup table ကို Secure Server မှ စုဆောင်းနေပါသည်: "+sheet);
+  const {data:internalBackup,error:internalBackupError}=await db.functions.invoke("manage-isp-users",{body:{action:"owner_export_isp_backup_data",isp_id:ispId,table}});
+  if(internalBackupError)throw new Error("Secure backup export ("+table+"): "+await readableError(internalBackupError));
+  if(internalBackup?.error)throw new Error(internalBackup.error);
+  const rows=internalBackup?.rows||[];allRows[table]=rows;counts[table]=rows.length;total+=rows.length;
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{Info:"No records"}]),sheet.slice(0,31));
  }
  const members=allRows.isp_members||[],memberIds=members.map(x=>x.id).filter(Boolean);let permissionRows=[];
