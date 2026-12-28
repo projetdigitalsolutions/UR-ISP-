@@ -138,7 +138,7 @@ window.addEventListener("appinstalled",()=>{installButton.hidden=true;});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("Service worker registration failed",error)));}
 
 // Build identifier is embedded so a newly opened app can compare against version.json.
-const APP_BUILD_VERSION="20261228-onu-mac-fix-46";
+const APP_BUILD_VERSION="20261228-completion-report-form-47";
 // Safe application update monitor. It only notifies; it never reloads automatically.
 (async()=>{
  const currentBuild=APP_BUILD_VERSION;
@@ -654,108 +654,76 @@ async function renderField(){
  };
  window.openReport=async id=>{
   const t=jobs.find(x=>x.id===id);if(!t||t.status!=="IN_PROGRESS")return;
-  const isInstall=String(t.issue_type||"").toUpperCase().includes("INSTALL")||String(t.issue_type||"").toUpperCase().includes("RELOCATION");
-  const hasNewCustomer=String(t.issue_type||"").toUpperCase()==="INSTALL";
-  const isOnuError=String(t.issue_type||"").toUpperCase()==="COMPLAIN"&&String(t.complaint_reason||"").trim().toLowerCase()==="onu error";
+  const type=String(t.issue_type||"").toUpperCase();
+  const isInstall=type==="INSTALL",isRelocation=type==="RELOCATION",isComplaint=type==="COMPLAIN";
+  const hasNewCustomer=isInstall;
+  const isOnuError=isComplaint&&String(t.complaint_reason||"").trim().toLowerCase()==="onu error";
   const box=$("fieldReportCard");box.classList.remove("hidden");
+  const readonly=(label,value)=>'<div><label>'+label+'</label><input value="'+esc(value||"—")+'" readonly></div>';
+  let fields="";
+  if(isRelocation){
+   fields=readonly("Old Address · Intake ဖြည့်ထားသည်",t.old_address)+readonly("Old Ward / Zone · Intake ဖြည့်ထားသည်",t.old_zone)+readonly("New Address · Intake ဖြည့်ထားသည်",t.address)+readonly("New Ward / Zone · Intake ဖြည့်ထားသည်",t.zone)+
+    '<div><label>New ONT MAC / Serial *</label><input name="ont_sn_mac" required></div><div><label>New Splitter Port *</label><input name="splitter_port" required></div>'+
+    '<div><label>Drop Cable (Meter) *</label><input name="drop_cable_m" type="number" min="0" step="0.1" required></div><div><label>Fast Connector Qty *</label><input name="fast_conn_qty" type="number" min="0" step="1" value="0" required></div>'+
+    '<div><label>Rx Optical Power (dBm) *</label><input name="rx_power_dbm" type="number" step="0.01" min="-27" max="-8" required></div><div><label>WAN Access *</label><select name="wan_access" required><option value="">Select</option><option>On</option><option>Off</option></select></div>'+
+    '<div style="grid-column:1/-1"><label>Work Result / Remarks *</label><textarea name="report_text" rows="3" required></textarea></div>';
+  }else if(isComplaint){
+   fields=readonly("Complaint Category · Intake ရွေးထားသည်",t.complaint_reason)+
+    (isOnuError?'<div><label>New ONU MAC Address *</label><input name="new_onu_mac" placeholder="ONU အသစ်၏ MAC Address" required></div>':'')+
+    '<div style="grid-column:1/-1"><label>Problem Description *</label><textarea name="problem_description" rows="3" required></textarea></div>'+
+    '<div><label>Root Cause *</label><input name="root_cause" required></div><div><label>Internet Status After Repair *</label><select name="internet_status" required><option value="">Select</option><option value="RESTORED">Restored</option><option value="NOT_RESTORED">Not Restored</option><option value="PARTIAL">Partially Restored</option></select></div>'+
+    '<div style="grid-column:1/-1"><label>Repair Action *</label><textarea name="repair_action" rows="3" required></textarea></div>'+
+    '<div style="grid-column:1/-1"><label>Work Result / Remarks *</label><textarea name="report_text" rows="3" required></textarea></div>';
+  }else{
+   fields='<div><label>ONT MAC / Serial *</label><input name="ont_sn_mac" required></div><div><label>Splitter Port</label><input name="splitter_port"></div>'+
+    '<div><label>Rx Optical Power (dBm) *</label><input name="rx_power_dbm" type="number" step="0.01" min="-27" max="-8" required></div><div><label>Drop Cable (Meter) *</label><input name="drop_cable_m" type="number" step="0.1" min="0" required></div>'+
+    '<div><label>Fast Connector Qty</label><input name="fast_conn_qty" type="number" min="0" step="1" value="0"></div>'+
+    '<div><label>PPPoE Username / Install User ID *</label><select name="install_user_id_mode" class="install-id-mode"><option value="">PPPoE ID အသစ်ရိုက်ထည့်မည်</option></select><input name="install_user_id" placeholder="PPPoE Username ထည့်ပါ" required></div>'+
+    '<div><label>WAN Access *</label><select name="wan_access" required><option value="">Select</option><option>On</option><option>Off</option></select></div>'+
+    '<div style="grid-column:1/-1"><label>Work Result / Remarks *</label><textarea name="report_text" rows="3" required></textarea></div>';
+  }
   box.innerHTML='<h3>Completion Report · '+esc(t.customer_name)+'</h3><p class="small muted">Ticket: '+esc(t.id)+' · '+esc(t.issue_type)+(hasNewCustomer?' · New Customer ID: '+esc(t.reserved_customer_code||"Pending"):'')+'</p>'+
-   '<form id="fieldReportForm" class="formgrid">'+
-   '<div><label>ONT MAC / Serial'+(isInstall?' *':'')+'</label><input name="ont_sn_mac" '+(isInstall?'required':'')+'></div>'+
-   (isOnuError?'<div><label>New ONU MAC Address *</label><input name="new_onu_mac" placeholder="ONU အသစ်၏ MAC Address" required></div>':'')+
-   '<div><label>Splitter Port</label><input name="splitter_port"></div>'+
-   '<div><label>Rx Optical Power (dBm) *</label><input name="rx_power_dbm" type="number" step="0.01" min="-27" max="-8" required></div>'+
-   '<div><label>Drop Cable (Meter)'+(isInstall?' *':'')+'</label><input name="drop_cable_m" type="number" step="0.1" min="0" '+(isInstall?'required':'')+'></div>'+
-   '<div><label>Fast Connector Qty</label><input name="fast_conn_qty" type="number" min="0" step="1" value="0"></div>'+
-   '<div><label>PPPoE Username / Install User ID'+(isInstall?' *':'')+'</label><select name="install_user_id_mode" class="install-id-mode"><option value="">PPPoE ID အသစ်ရိုက်ထည့်မည်</option></select><input name="install_user_id" placeholder="PPPoE Username ထည့်ပါ" '+(isInstall?'required':'')+'></div>'+
-   '<div><label>WAN Access'+(isInstall?' *':'')+'</label><select name="wan_access"><option value="">Select</option><option>On</option><option>Off</option></select></div>'+
-   '<div><label>Root Cause / Repair Cause</label><input name="root_cause" '+(!isInstall?'required':'')+'></div>'+
-   '<div style="grid-column:1/-1"><label>Work Result / Remarks *</label><textarea name="report_text" rows="3" required></textarea></div>'+
+   '<form id="fieldReportForm" class="formgrid">'+fields+
    '<div style="grid-column:1/-1"><label>Photo Proof (JPG / PNG / WEBP, max 8MB)</label><input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></div>'+
    '<div style="grid-column:1/-1"><h4>Used Materials</h4><label class="inline"><input name="no_materials" type="checkbox" value="yes" checked style="width:auto"> No materials used (မရှိပါ)</label><div id="materials"></div><button type="button" class="secondary" id="addMaterial">+ Add Material</button></div>'+
    '<div style="grid-column:1/-1"><button>Submit Completion Report</button></div></form>';
-  const installIdMode=$("fieldReportForm").elements.install_user_id_mode;
-  const installIdInput=$("fieldReportForm").elements.install_user_id;
-  installIdMode.innerHTML='<option value="">PPPoE ID အသစ်ရိုက်ထည့်မည်</option>';
+  const form=$("fieldReportForm");
+  const installIdMode=form.elements.install_user_id_mode;
+  const installIdInput=form.elements.install_user_id;
   if(isInstall){
    const [allAccounts,assignmentHistory]=await Promise.all([fetchAllPages(()=>db.from("pppoe_accounts").select("id,username").eq("isp_id",state.member.isp_id).order("username").order("id")),fetchAllPages(()=>db.from("pppoe_assignments").select("pppoe_account_id,status,valid_to").eq("isp_id",state.member.isp_id).order("valid_to",{ascending:false}).order("pppoe_account_id").order("id"))]);
    const busyIds=new Set((assignmentHistory||[]).filter(x=>String(x.status||"").toUpperCase()==="ACTIVE").map(x=>x.pppoe_account_id));
    const releasedIds=new Set((assignmentHistory||[]).filter(x=>String(x.status||"").toUpperCase()==="RELEASED").map(x=>x.pppoe_account_id));
    const available=(allAccounts||[]).filter(a=>!busyIds.has(a.id));
    const released=available.filter(a=>releasedIds.has(a.id));
-   const unused=available.filter(a=>!releasedIds.has(a.id));
-   // Detect gaps inside an established sequential PPPoE username range.
-   // A missing ID is NOT proof of termination: it may belong to a Free User,
-   // a reserved account, or an unimported customer. Keep it pending review.
-
-   const knownNames=new Set((allAccounts||[]).map(a=>String(a.username||"").trim().toLowerCase()));
-   const sequenceGroups=new Map();
-   (allAccounts||[]).forEach(a=>{
-    const name=String(a.username||"").trim().toLowerCase();
-    const m=name.match(/^([a-z_-]+)([0-9]+)$/i);
-    if(!m)return;
-    const key=m[1],num=Number(m[2]);
-    if(!Number.isSafeInteger(num))return;
-    if(!sequenceGroups.has(key))sequenceGroups.set(key,{nums:[],width:m[2].length});
-    const g=sequenceGroups.get(key);g.nums.push(num);g.width=Math.max(g.width,m[2].length);
-   });
-   const idsNeedingReview=[];
-   sequenceGroups.forEach((g,prefix)=>{
-    const nums=[...new Set(g.nums)].sort((a,b)=>a-b);
-    if(nums.length<20)return;
-    const min=nums[0],max=nums[nums.length-1],span=max-min+1;
-    if(span<=nums.length||nums.length/span<0.8)return;
-    const present=new Set(nums);
-    for(let n=min;n<=max;n++){
-     if(!present.has(n)){
-      const username=prefix+String(n).padStart(g.width,"0");
-      if(!knownNames.has(username))idsNeedingReview.push(username);
-     }
-    }
-   });
    if(released.length)installIdMode.innerHTML+='<optgroup label="အတည်ပြုပြီး Terminate လုပ်ထားသော PPPoE ID">'+released.map(a=>'<option value="'+esc(a.username)+'">'+esc(a.username)+' · ပြန်သုံးရန်</option>').join("")+'</optgroup>';
-
-
    if(!available.length)installIdMode.innerHTML+='<option value="" disabled>လက်ရှိ ပြန်သုံးနိုင်သော PPPoE ID မရှိပါ</option>';
+   installIdMode.onchange=()=>{const existing=!!installIdMode.value;installIdInput.disabled=existing;installIdInput.required=!existing;installIdInput.value=existing?installIdMode.value:"";};
   }
-  installIdMode.onchange=()=>{
-   const existing=!!installIdMode.value;
-   installIdInput.disabled=existing;
-   installIdInput.required=isInstall&&!existing;
-   installIdInput.value=existing?installIdMode.value:"";
-  };
   const addMaterial=()=>{
    if(!inv?.length){msg("Inventory material မရှိသေးပါ။ Admin ထံ ဆက်သွယ်ပါ။","error");return;}
    const d=document.createElement("div");d.className="formgrid material-row";
    d.innerHTML='<div><label>Material</label><select class="mat-id">'+inv.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.item_name)+'</option>').join("")+'</select></div><div><label>Qty Used</label><input class="mat-qty" type="number" min="1" step="1" value="1"></div>';
-   $("materials").appendChild(d);$("fieldReportForm").elements.no_materials.checked=false;
+   $("materials").appendChild(d);form.elements.no_materials.checked=false;
   };
   $("addMaterial").onclick=addMaterial;
-  $("fieldReportForm").onsubmit=async e=>{
+  form.onsubmit=async e=>{
    e.preventDefault();
    try{
     const f=Object.fromEntries(new FormData(e.target));
     const materialRows=[...document.querySelectorAll("#materials .material-row")];
     const noMaterials=e.target.elements.no_materials.checked;
     const materials=noMaterials?[]:materialRows.map(r=>({inventory_id:r.querySelector(".mat-id").value,qty:Number(r.querySelector(".mat-qty").value)}));
-    if(["COMPLAIN","RELOCATION"].includes(String(t.issue_type).toUpperCase())&&!noMaterials&&!materials.length)throw new Error("Material ထည့်ပါ သို့မဟုတ် No materials used ကို ရွေးပါ။");
-    let photoPath="";
-    const photo=e.target.elements.photo.files[0];
-    if(photo){
-     if(!["image/jpeg","image/png","image/webp"].includes(photo.type))throw new Error("JPG, PNG သို့မဟုတ် WEBP ပုံကိုသာ Upload လုပ်နိုင်ပါသည်။");
-     if(photo.size>8*1024*1024)throw new Error("Photo သည် 8MB ထက်မကြီးရပါ။");
-     const safeName=photo.name.replace(/[^a-zA-Z0-9._-]/g,"_");
-     photoPath=state.member.isp_id+"/"+id+"/"+Date.now()+"_"+safeName;
-     const {error:uploadError}=await db.storage.from("report-photos").upload(photoPath,photo,{upsert:false,contentType:photo.type});
-     if(uploadError)throw uploadError;
-    }
-    const report={report_text:f.report_text,ont_sn_mac:isOnuError?(f.new_onu_mac||""):(f.ont_sn_mac||""),splitter_port:f.splitter_port||"",rx_power_dbm:f.rx_power_dbm,drop_cable_m:f.drop_cable_m||"",fast_conn_qty:f.fast_conn_qty||0,install_user_id:(f.install_user_id_mode||f.install_user_id||"").trim(),wan_access:f.wan_access||"",root_cause:f.root_cause||"",remarks:f.report_text,photo_url:photoPath};
+    if(["COMPLAIN","RELOCATION"].includes(type)&&!noMaterials&&!materials.length)throw new Error("Material ထည့်ပါ သို့မဟုတ် No materials used ကို ရွေးပါ။");
+    let photoPath="";const photo=e.target.elements.photo.files[0];
+    if(photo){if(!["image/jpeg","image/png","image/webp"].includes(photo.type))throw new Error("JPG, PNG သို့မဟုတ် WEBP ပုံကိုသာ Upload လုပ်နိုင်ပါသည်။");if(photo.size>8*1024*1024)throw new Error("Photo သည် 8MB ထက်မကြီးရပါ။");const safeName=photo.name.replace(/[^a-zA-Z0-9._-]/g,"_");photoPath=state.member.isp_id+"/"+id+"/"+Date.now()+"_"+safeName;const {error:uploadError}=await db.storage.from("report-photos").upload(photoPath,photo,{upsert:false,contentType:photo.type});if(uploadError)throw uploadError;}
+    const report={report_text:f.report_text||f.problem_description||f.repair_action||"Field completion report",ont_sn_mac:isOnuError?(f.new_onu_mac||""):(f.ont_sn_mac||""),splitter_port:f.splitter_port||"",rx_power_dbm:f.rx_power_dbm||null,drop_cable_m:f.drop_cable_m||"",fast_conn_qty:f.fast_conn_qty||0,install_user_id:(f.install_user_id_mode||f.install_user_id||"").trim(),wan_access:f.wan_access||"",root_cause:f.root_cause||"",remarks:f.report_text||"",photo_url:photoPath,complaint_category:t.complaint_reason||"",problem_description:f.problem_description||"",repair_action:f.repair_action||"",internet_status:f.internet_status||"",relocation_old_address:t.old_address||"",relocation_old_zone:t.old_zone||"",relocation_new_address:t.address||"",relocation_new_zone:t.zone||""};
     const {error}=await db.rpc("submit_technical_completion_report",{p_ticket_id:id,p_report:report,p_materials:materials});
     if(error){if(photoPath)await db.storage.from("report-photos").remove([photoPath]);throw error;}
     msg("Completion Report တင်ပြီးပါပြီ။ Admin Verification စောင့်ဆိုင်းနေပါသည်။","success");await renderField();
    }catch(err){msg(await readableError(err),"error");}
   };
- };
-}
+ };}
 
 async function renderCompletionReports(){
  const [reports,tickets]=await Promise.all([rows("ticket_reports"),rows("tickets")]);
