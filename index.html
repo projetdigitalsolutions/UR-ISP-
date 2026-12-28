@@ -138,7 +138,7 @@ window.addEventListener("appinstalled",()=>{installButton.hidden=true;});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("Service worker registration failed",error)));}
 
 // Build identifier is embedded so a newly opened app can compare against version.json.
-const APP_BUILD_VERSION="20261228-completion-report-form-48";
+const APP_BUILD_VERSION="20261228-complaint-report-format-49";
 // Safe application update monitor. It only notifies; it never reloads automatically.
 (async()=>{
  const currentBuild=APP_BUILD_VERSION;
@@ -668,13 +668,15 @@ async function renderField(){
     '<div><label>Rx Optical Power (dBm) *</label><input name="rx_power_dbm" type="number" step="0.01" min="-27" max="-8" required></div><div><label>WAN Access *</label><select name="wan_access" required><option value="">Select</option><option>On</option><option>Off</option></select></div>'+
     '<div style="grid-column:1/-1"><label>Work Result / Remarks *</label><textarea name="report_text" rows="3" required></textarea></div>';
   }else if(isComplaint){
-   fields=readonly("Complaint Category · Intake ရွေးထားသည်",t.complaint_reason)+
-    (isOnuError?'<div><label>New ONU MAC Address *</label><input name="new_onu_mac" placeholder="ONU အသစ်၏ MAC Address" required></div>':'')+
+   const causeOptions=["Fiber Cut","Patch Cord","ONT / Router","Power / Adapter","Splitter / OLT","Other"];
+   const usedOptions=["Patch Cord","Adapter","Fiber Cable","မရှိပါ"];
+   fields='<div style="grid-column:1/-1"><label>ONT Serial / MAC (စက်လဲလှယ်ခြင်းရှိပါက)</label><input name="ont_sn_mac" placeholder="ONT Serial / MAC ထည့်ပါ" '+(isOnuError?'required':'')+'></div>'+
     '<div><label>Rx Optical Power (dBm) *</label><input name="rx_power_dbm" type="number" step="0.01" min="-27" max="-8" required></div>'+
-    '<div style="grid-column:1/-1"><label>Problem Description *</label><textarea name="problem_description" rows="3" required></textarea></div>'+
-    '<div><label>Root Cause *</label><input name="root_cause" required></div><div><label>Internet Status After Repair *</label><select name="internet_status" required><option value="">Select</option><option value="RESTORED">Restored</option><option value="NOT_RESTORED">Not Restored</option><option value="PARTIAL">Partially Restored</option></select></div>'+
-    '<div style="grid-column:1/-1"><label>Repair Action *</label><textarea name="repair_action" rows="3" required></textarea></div>'+
-    '<div style="grid-column:1/-1"><label>Work Result / Remarks *</label><textarea name="report_text" rows="3" required></textarea></div>';
+    '<div><label>Drop Cable (Meter)</label><input name="drop_cable_m" type="number" step="0.1" min="0"></div>'+
+    '<div style="grid-column:1/-1"><label>Complain အကြောင်းရင်း * (တစ်ခုထက်ပို ရွေးနိုင်သည်)</label><div class="formgrid" style="grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px">'+causeOptions.map(x=>'<label class="inline"><input type="checkbox" name="complaint_causes" value="'+esc(x)+'" style="width:auto">'+esc(x)+'</label>').join("")+'</div></div>'+
+    '<div style="grid-column:1/-1"><label>အသုံးပြုခဲ့ရသော ပစ္စည်းများ * (တစ်ခုထက်ပို ရွေးနိုင်သည်)</label><div class="formgrid" style="grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px">'+usedOptions.map(x=>'<label class="inline"><input type="checkbox" name="complaint_used_materials" value="'+esc(x)+'" style="width:auto">'+esc(x)+'</label>').join("")+'</div></div>'+
+    '<div style="grid-column:1/-1"><label>Photo Upload (ဖုန်း Gallery မှ ဓာတ်ပုံရွေးပါ)</label><div class="small muted">ဓာတ်ပုံမတင်လည်း Report တင်နိုင်ပါသည်။ JPG / PNG / WebP, 8MB အထိ။</div></div>'+
+    '<div style="grid-column:1/-1"><label>မှတ်ချက် (Remarks)</label><textarea name="remarks" rows="3"></textarea></div>';
   }else{
    fields='<div><label>ONT MAC / Serial *</label><input name="ont_sn_mac" required></div><div><label>Splitter Port</label><input name="splitter_port"></div>'+
     '<div><label>Rx Optical Power (dBm) *</label><input name="rx_power_dbm" type="number" step="0.01" min="-27" max="-8" required></div><div><label>Drop Cable (Meter) *</label><input name="drop_cable_m" type="number" step="0.1" min="0" required></div>'+
@@ -683,11 +685,12 @@ async function renderField(){
     '<div><label>WAN Access *</label><select name="wan_access" required><option value="">Select</option><option>On</option><option>Off</option></select></div>'+
     '<div style="grid-column:1/-1"><label>Work Result / Remarks *</label><textarea name="report_text" rows="3" required></textarea></div>';
   }
-  box.innerHTML='<h3>Completion Report · '+esc(t.customer_name)+'</h3><p class="small muted">Ticket: '+esc(t.id)+' · '+esc(t.issue_type)+(hasNewCustomer?' · New Customer ID: '+esc(t.reserved_customer_code||"Pending"):'')+'</p>'+
+  const ticketLabel=t.ticket_no||t.ticket_number||t.id;
+  box.innerHTML='<div class="toolbar" style="justify-content:space-between"><h3>'+(isComplaint?'Complain Report တင်ရန်':'Completion Report')+'</h3><button type="button" class="secondary" onclick="document.getElementById(\'fieldReportCard\').classList.add(\'hidden\')">ပိတ်မည် ✕</button></div><p class="small muted">'+esc(ticketLabel)+' · '+esc(t.customer_name)+' · '+esc(t.zone||"")+(hasNewCustomer?' · New Customer ID: '+esc(t.reserved_customer_code||"Pending"):'')+'</p>'+
    '<form id="fieldReportForm" class="formgrid">'+fields+
-   '<div style="grid-column:1/-1"><label>Photo Proof (JPG / PNG / WEBP, max 8MB)</label><input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></div>'+
-   '<div style="grid-column:1/-1"><h4>Used Materials</h4><label class="inline"><input name="no_materials" type="checkbox" value="yes" checked style="width:auto"> No materials used (မရှိပါ)</label><div id="materials"></div><button type="button" class="secondary" id="addMaterial">+ Add Material</button></div>'+
-   '<div style="grid-column:1/-1"><button>Submit Completion Report</button></div></form>';
+   '<div style="grid-column:1/-1"><label>'+(isComplaint?'Photo Upload':'Photo Proof')+' (JPG / PNG / WEBP, max 8MB)</label><input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></div>'+
+   (!isComplaint?'<div style="grid-column:1/-1"><h4>Used Materials</h4><label class="inline"><input name="no_materials" type="checkbox" value="yes" checked style="width:auto"> No materials used (မရှိပါ)</label><div id="materials"></div><button type="button" class="secondary" id="addMaterial">+ Add Material</button></div>':'')+
+   '<div style="grid-column:1/-1"><button>'+(isComplaint?'Complain Report တင်မည်':'Submit Completion Report')+'</button></div></form>';
   const form=$("fieldReportForm");
   const installIdMode=form.elements.install_user_id_mode;
   const installIdInput=form.elements.install_user_id;
@@ -713,12 +716,17 @@ async function renderField(){
    try{
     const f=Object.fromEntries(new FormData(e.target));
     const materialRows=[...document.querySelectorAll("#materials .material-row")];
-    const noMaterials=e.target.elements.no_materials.checked;
+    const complaintCauses=[...e.target.querySelectorAll('input[name="complaint_causes"]:checked')].map(x=>x.value);
+    const complaintUsed=[...e.target.querySelectorAll('input[name="complaint_used_materials"]:checked')].map(x=>x.value);
+    if(isComplaint&&!complaintCauses.length)throw new Error("Complain အကြောင်းရင်း အနည်းဆုံးတစ်ခု ရွေးပါ။");
+    if(isComplaint&&!complaintUsed.length)throw new Error("အသုံးပြုခဲ့ရသော ပစ္စည်းများ အနည်းဆုံးတစ်ခု ရွေးပါ။");
+    if(isComplaint&&complaintUsed.includes("မရှိပါ")&&complaintUsed.length>1)throw new Error("မရှိပါ ကို ရွေးထားလျှင် အခြားပစ္စည်းများကို ဖြုတ်ပေးပါ။");
+    const noMaterials=isComplaint?true:e.target.elements.no_materials.checked;
     const materials=noMaterials?[]:materialRows.map(r=>({inventory_id:r.querySelector(".mat-id").value,qty:Number(r.querySelector(".mat-qty").value)}));
-    if(["COMPLAIN","RELOCATION"].includes(type)&&!noMaterials&&!materials.length)throw new Error("Material ထည့်ပါ သို့မဟုတ် No materials used ကို ရွေးပါ။");
+    if(type==="RELOCATION"&&!noMaterials&&!materials.length)throw new Error("Material ထည့်ပါ သို့မဟုတ် No materials used ကို ရွေးပါ။");
     let photoPath="";const photo=e.target.elements.photo.files[0];
     if(photo){if(!["image/jpeg","image/png","image/webp"].includes(photo.type))throw new Error("JPG, PNG သို့မဟုတ် WEBP ပုံကိုသာ Upload လုပ်နိုင်ပါသည်။");if(photo.size>8*1024*1024)throw new Error("Photo သည် 8MB ထက်မကြီးရပါ။");const safeName=photo.name.replace(/[^a-zA-Z0-9._-]/g,"_");photoPath=state.member.isp_id+"/"+id+"/"+Date.now()+"_"+safeName;const {error:uploadError}=await db.storage.from("report-photos").upload(photoPath,photo,{upsert:false,contentType:photo.type});if(uploadError)throw uploadError;}
-    const report={report_text:f.report_text||f.problem_description||f.repair_action||"Field completion report",ont_sn_mac:isOnuError?(f.new_onu_mac||""):(f.ont_sn_mac||""),splitter_port:f.splitter_port||"",rx_power_dbm:f.rx_power_dbm||null,drop_cable_m:f.drop_cable_m||"",fast_conn_qty:f.fast_conn_qty||0,install_user_id:(f.install_user_id_mode||f.install_user_id||"").trim(),wan_access:f.wan_access||"",root_cause:f.root_cause||"",remarks:f.report_text||"",photo_url:photoPath,complaint_category:t.complaint_reason||"",problem_description:f.problem_description||"",repair_action:f.repair_action||"",internet_status:f.internet_status||"",relocation_old_address:t.old_address||"",relocation_old_zone:t.old_zone||"",relocation_new_address:t.address||"",relocation_new_zone:t.zone||""};
+    const report={report_text:isComplaint?(f.remarks||"Complain completion report"):(f.report_text||f.problem_description||f.repair_action||"Field completion report"),ont_sn_mac:f.ont_sn_mac||"",splitter_port:f.splitter_port||"",rx_power_dbm:f.rx_power_dbm||null,drop_cable_m:f.drop_cable_m||"",fast_conn_qty:f.fast_conn_qty||0,install_user_id:(f.install_user_id_mode||f.install_user_id||"").trim(),wan_access:f.wan_access||"",root_cause:isComplaint?complaintCauses.join(", "):(f.root_cause||""),remarks:isComplaint?(f.remarks||""):(f.report_text||""),photo_url:photoPath,complaint_category:t.complaint_reason||"",problem_description:"",repair_action:isComplaint?complaintUsed.join(", "):(f.repair_action||""),internet_status:"",complaint_causes:complaintCauses,complaint_used_materials:complaintUsed,relocation_old_address:t.old_address||"",relocation_old_zone:t.old_zone||"",relocation_new_address:t.address||"",relocation_new_zone:t.zone||""};
     const {error}=await db.rpc("submit_technical_completion_report",{p_ticket_id:id,p_report:report,p_materials:materials});
     if(error){if(photoPath)await db.storage.from("report-photos").remove([photoPath]);throw error;}
     msg("Completion Report တင်ပြီးပါပြီ။ Admin Verification စောင့်ဆိုင်းနေပါသည်။","success");await renderField();
@@ -745,8 +753,7 @@ async function renderCompletionReports(){
   const reportType=String(t.issue_type||"").toUpperCase();
   let detail='<details><summary>View completion report</summary><div class="small" style="line-height:1.9;padding:8px 0">';
   if(reportType==="COMPLAIN"){
-   detail+='<b>Complaint Category:</b> '+esc(r.complaint_category||t.complaint_reason||"-")+'<br><b>Problem Description:</b> '+esc(r.problem_description||"-")+'<br><b>Root Cause:</b> '+esc(r.root_cause||"-")+'<br><b>Repair Action:</b> '+esc(r.repair_action||"-")+'<br><b>Internet Status:</b> '+esc(r.internet_status||"-")+'<br>';
-   if(String(t.complaint_reason||"").toLowerCase()==="onu error")detail+='<b>New ONU MAC:</b> '+esc(r.ont_sn_mac||"-")+'<br>';
+   detail+='<b>ONT Serial / MAC:</b> '+esc(r.ont_sn_mac||"-")+'<br><b>Rx Optical Power:</b> '+esc(r.rx_power_dbm??"-")+' dBm<br><b>Complain အကြောင်းရင်း:</b> '+esc(r.root_cause||"-")+'<br><b>အသုံးပြုခဲ့ရသော ပစ္စည်းများ:</b> '+esc(r.repair_action||"-")+'<br><b>Drop Cable:</b> '+esc(r.drop_cable_m??"-")+' m<br><b>Remarks:</b> '+esc(r.remarks||"-")+'<br>';
   }else if(reportType==="RELOCATION"){
    detail+='<b>Old Address:</b> '+esc(r.relocation_old_address||t.old_address||"-")+'<br><b>Old Ward:</b> '+esc(r.relocation_old_zone||t.old_zone||"-")+'<br><b>New Address:</b> '+esc(r.relocation_new_address||t.address||"-")+'<br><b>New Ward:</b> '+esc(r.relocation_new_zone||t.zone||"-")+'<br><b>New ONT MAC:</b> '+esc(r.ont_sn_mac||"-")+'<br><b>New Splitter Port:</b> '+esc(r.splitter_port||"-")+'<br><b>Drop Cable:</b> '+esc(r.drop_cable_m??"-")+' m<br><b>Fast Connector Qty:</b> '+esc(r.fast_conn_qty??0)+'<br><b>Rx Power:</b> '+esc(r.rx_power_dbm??"-")+' dBm<br><b>WAN Access:</b> '+esc(r.wan_access||"-")+'<br>';
   }else{
