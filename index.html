@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="my">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#123b78"><meta name="description" content="UR-ISP ISP operations portal"><link rel="manifest" href="./manifest.webmanifest">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#123b78"><meta name="description" content="UR-ISP ISP operations portal"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="UR-ISP"><link rel="apple-touch-icon" href="./assets/apple-touch-icon.png"><link rel="manifest" href="./manifest.webmanifest">
 <title>UR-ISP Portal</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -134,13 +134,29 @@ tr:hover td{background:#f9fbfe}
 function uuidV4(){if(window.crypto&&typeof window.crypto.randomUUID==="function")return window.uuidV4();const b=new Uint8Array(16);if(window.crypto&&typeof window.crypto.getRandomValues==="function")window.crypto.getRandomValues(b);else for(let i=0;i<16;i++)b[i]=Math.floor(Math.random()*256);b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;const h=Array.from(b,x=>x.toString(16).padStart(2,"0"));return h.slice(0,4).join("")+"-"+h.slice(4,6).join("")+"-"+h.slice(6,8).join("")+"-"+h.slice(8,10).join("")+"-"+h.slice(10,16).join("");}
 const installButton=document.getElementById("installAppBtn");
 let deferredInstallPrompt=null;
-window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();deferredInstallPrompt=event;installButton.hidden=false;});
-installButton.addEventListener("click",async()=>{if(!deferredInstallPrompt)return;deferredInstallPrompt.prompt();await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;installButton.hidden=true;});
+const isIOSDevice=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const isAppInstalled=()=>window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true;
+if(isIOSDevice&&!isAppInstalled()){installButton.hidden=false;installButton.textContent="Install App";}
+window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();deferredInstallPrompt=event;installButton.hidden=false;installButton.textContent="Install App";});
+installButton.addEventListener("click",async()=>{
+ if(deferredInstallPrompt){
+  deferredInstallPrompt.prompt();
+  await deferredInstallPrompt.userChoice;
+  deferredInstallPrompt=null;
+  installButton.hidden=true;
+  return;
+ }
+ if(isIOSDevice){
+  alert("UR ISP Portal ကို Home Screen မှာ Install လုပ်ရန်:\\n1. Safari ရဲ့ Share ခလုတ်ကို နှိပ်ပါ။\\n2. Add to Home Screen ကို ရွေးပါ။\\n3. Add ကို နှိပ်ပါ။");
+ }else{
+  alert("UR ISP Portal ကို Install လုပ်ရန် Chrome ရဲ့ ⋮ Menu ကို နှိပ်ပြီး Install app သို့မဟုတ် Add to Home screen ကို ရွေးပါ။");
+ }
+});
 window.addEventListener("appinstalled",()=>{installButton.hidden=true;});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("Service worker registration failed",error)));}
 
 // Build identifier is embedded so a newly opened app can compare against version.json.
-const APP_BUILD_VERSION="20261228-intake-customer-readonly-59";
+const APP_BUILD_VERSION="20261228-pwa-install-60";
 // Safe application update monitor. It only notifies; it never reloads automatically.
 (async()=>{
  const currentBuild=APP_BUILD_VERSION;
