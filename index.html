@@ -75,6 +75,38 @@ tr:hover td{background:#f9fbfe}
  .metric{font-size:25px}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important;animation:none!important}}
+/* Mobile app navigation: desktop layout remains unchanged */
+#mobileBottomNav,#mobileMorePanel{display:none}
+@media(max-width:800px){
+ .side{display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--nav);height:auto;position:relative;top:auto;overflow:visible}
+ .side>.ur-logo{display:none}
+ .side .who{flex:1;min-width:0;margin:0;padding:7px 10px;font-size:12px;line-height:1.45}
+ .side #logoutBtn{width:auto!important;flex:0 0 auto;margin:0!important;padding:8px 11px;font-size:12px}
+ .side .nav{display:none!important}
+ .main{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+ #mobileBottomNav{display:grid;position:fixed;z-index:80;left:0;right:0;bottom:0;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:7px 6px calc(7px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #dce5ef;box-shadow:0 -5px 22px #10253f18}
+ #mobileBottomNav button{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:5px 2px;border-radius:10px;background:transparent;color:#62748b;font-size:10px;line-height:1.2;box-shadow:none;white-space:nowrap}
+ #mobileBottomNav button .mnav-icon{font-size:18px;line-height:1.1}
+ #mobileBottomNav button.active{background:#eaf3fb;color:var(--brand)}
+ #mobileMorePanel{display:none;position:fixed;z-index:79;left:10px;right:10px;bottom:calc(72px + env(safe-area-inset-bottom));max-height:min(65dvh,520px);overflow:auto;padding:12px;background:#fff;border:1px solid #dce5ef;border-radius:16px;box-shadow:0 12px 36px #10253f30}
+ #mobileMorePanel.open{display:block}
+ #mobileMorePanel .mobile-more-title{font-weight:800;margin:2px 4px 10px;color:#193b60}
+ #mobileMorePanel .mobile-more-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ #mobileMorePanel button{background:#f1f5fa;color:#234461;text-align:left;padding:11px 9px;font-size:12px;box-shadow:none}
+ #mobileMorePanel button.active{background:#e1effb;color:#135c96;outline:1px solid #b7d8f2}
+}
+@media(max-width:480px){
+ #mobileBottomNav button{font-size:9px}
+ #mobileBottomNav button .mnav-icon{font-size:17px}
+ .side .who{font-size:11px}
+ .top{gap:8px}
+ .top h2{font-size:20px}
+ .toolbar{gap:7px}
+ .toolbar button,.actions button{min-height:40px}
+ input,select,textarea{font-size:16px}
+ .tablewrap{overscroll-behavior-x:contain}
+}
+
 
 
 /* Safe update notice: never reload a working session automatically */
@@ -128,6 +160,8 @@ tr:hover td{background:#f9fbfe}
   <section id="auditLogs" class="section"></section>
   <section id="billingSettings" class="section"></section>
  </main>
+ <nav id="mobileBottomNav" aria-label="Mobile navigation"></nav>
+ <div id="mobileMorePanel" aria-label="More navigation"></div>
 </div>
 <script>
 // Cross-browser UUID helper: supports browsers without uuidV4().
@@ -156,7 +190,7 @@ window.addEventListener("appinstalled",()=>{installButton.hidden=true;});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("Service worker registration failed",error)));}
 
 // Build identifier is embedded so a newly opened app can compare against version.json.
-const APP_BUILD_VERSION="20261228-logo-61";
+const APP_BUILD_VERSION="20261228-mobile-app-62";
 // Safe application update monitor. It only notifies; it never reloads automatically.
 (async()=>{
  const currentBuild=APP_BUILD_VERSION;
@@ -242,10 +276,11 @@ function hasFeature(key){return state.owner||state.entitlements[key]===true;}
 function can(key){if(state.owner)return true;if(key.startsWith("finance.")&&!hasFeature("finance"))return false;return state.member?.role==="admin"||state.permissions[key]===true;}
 function activePlan(){if(state.owner)return true;const s=state.subscription;if(!s||!(s.status==="active"||s.status==="trialing"))return false;return !s.ends_at||new Date(s.ends_at).getTime()>Date.now();}
 async function readableError(err){let message=err?.message||String(err||"Unknown error");try{if(err?.context?.json){const body=await err.context.json();message=body?.error||body?.message||body?.details||message;}}catch{}return message;}
-function showPage(id){document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));$(id)?.classList.add("active");document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("active",x.dataset.page===id));$("pageTitle").textContent=({dashboard:"Dashboard",owner:"ISP & Subscription",plans:"Plans & Packages",customers:"Customer Database",tickets:"Ticket Management",completion:"Completion Reports",intake:"Intake Desk",field:"Field Jobs",inventory:"Inventory",members:"Users & Permissions",finance:"Finance Ledger",reports:"Credits & Reports",auditLogs:"Update Logs",billingSettings:"Billing Rules"})[id]||id;}
+function showPage(id){document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));$(id)?.classList.add("active");document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("active",x.dataset.page===id));document.querySelectorAll("#mobileBottomNav button[data-page],#mobileMorePanel button[data-page]").forEach(x=>x.classList.toggle("active",x.dataset.page===id));$("mobileMorePanel")?.classList.remove("open");$("pageTitle").textContent=({dashboard:"Dashboard",owner:"ISP & Subscription",plans:"Plans & Packages",customers:"Customer Database",tickets:"Ticket Management",completion:"Completion Reports",intake:"Intake Desk",field:"Field Jobs",inventory:"Inventory",members:"Users & Permissions",finance:"Finance Ledger",reports:"Credits & Reports",auditLogs:"Update Logs",billingSettings:"Billing Rules"})[id]||id;}
 function hasFullFinanceAccess(){return state.owner||state.member?.role==="admin"||(state.permissions["finance.view"]===true&&state.permissions["finance.manage"]===true);}
 function hasServiceInvoiceAccess(){return state.owner||state.member?.role==="admin"||state.permissions["service_invoices.manage"]===true;}
-function addNav(){const role=state.owner?"owner":state.member?.role||"field";const permissionFor={customers:"customers.view",tickets:"tickets.view",intake:"tickets.create",field:"tickets.update",inventory:"inventory.view",members:null,finance:"finance.view",reports:"reports.view"};$("nav").innerHTML=navItems.filter(x=>x[2].includes(role)).filter(x=>state.owner||x[0]!=="finance"||hasFeature("finance")).filter(x=>state.owner||role==="admin"||(x[0]==="completion"?(can("tickets.approve")||can("tickets.rework")):x[0]==="finance"?(hasFullFinanceAccess()||hasServiceInvoiceAccess()):(!permissionFor[x[0]]||state.permissions[permissionFor[x[0]]]===true))).map(x=>`<button data-page="${x[0]}">${x[1]}</button>`).join("");$("nav").querySelectorAll("button").forEach(b=>b.onclick=()=>{showPage(b.dataset.page);renderPage(b.dataset.page).catch(e=>msg(e.message||String(e),"error"))});}
+function buildMobileNav(role){const allowed=[...$("nav").querySelectorAll("button")].map(b=>({id:b.dataset.page,label:b.textContent.trim()}));const preferred=role==="owner"?["dashboard","owner","plans","auditLogs"]:role==="admin"?["dashboard","customers","tickets","finance"]:role==="intake"?["dashboard","intake","tickets","inventory"]:["dashboard","field","tickets","inventory"];const primary=preferred.filter(id=>allowed.some(x=>x.id===id)).slice(0,4);const icons={dashboard:"⌂",owner:"◈",plans:"▦",auditLogs:"◷",customers:"♙",tickets:"▤",finance:"＄",intake:"＋",inventory:"▣",field:"⌖"};const bottom=$("mobileBottomNav"),more=$("mobileMorePanel");if(!bottom||!more)return;bottom.innerHTML=primary.map(id=>{const item=allowed.find(x=>x.id===id);return `<button type="button" data-page="${id}"><span class="mnav-icon">${icons[id]||"•"}</span><span>${item.label}</span></button>`;}).join("")+`<button type="button" id="mobileMoreBtn"><span class="mnav-icon">☷</span><span>More</span></button>`;const extra=allowed.filter(x=>!primary.includes(x.id));more.innerHTML=`<div class="mobile-more-title">More Menu</div><div class="mobile-more-grid">${extra.map(x=>`<button type="button" data-page="${x.id}">${x.label}</button>`).join("")}</div>`;bottom.querySelectorAll("button[data-page]").forEach(b=>b.onclick=()=>{showPage(b.dataset.page);renderPage(b.dataset.page).catch(e=>msg(e.message||String(e),"error"));});more.querySelectorAll("button[data-page]").forEach(b=>b.onclick=()=>{showPage(b.dataset.page);renderPage(b.dataset.page).catch(e=>msg(e.message||String(e),"error"));});$("mobileMoreBtn").onclick=()=>more.classList.toggle("open");}
+function addNav(){const role=state.owner?"owner":state.member?.role||"field";const permissionFor={customers:"customers.view",tickets:"tickets.view",intake:"tickets.create",field:"tickets.update",inventory:"inventory.view",members:null,finance:"finance.view",reports:"reports.view"};$("nav").innerHTML=navItems.filter(x=>x[2].includes(role)).filter(x=>state.owner||x[0]!=="finance"||hasFeature("finance")).filter(x=>state.owner||role==="admin"||(x[0]==="completion"?(can("tickets.approve")||can("tickets.rework")):x[0]==="finance"?(hasFullFinanceAccess()||hasServiceInvoiceAccess()):(!permissionFor[x[0]]||state.permissions[permissionFor[x[0]]]===true))).map(x=>`<button data-page="${x[0]}">${x[1]}</button>`).join("");$("nav").querySelectorAll("button").forEach(b=>b.onclick=()=>{showPage(b.dataset.page);renderPage(b.dataset.page).catch(e=>msg(e.message||String(e),"error"))});buildMobileNav(role);}
 async function loadSession(){
  const {data:{session}}=await db.auth.getSession();if(!session){$("loginView").classList.remove("hidden");$("appView").classList.add("hidden");return;}
  state.user=session.user;
