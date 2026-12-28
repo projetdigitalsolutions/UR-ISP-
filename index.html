@@ -716,18 +716,24 @@ async function renderField(){
 async function renderCompletionReports(){
  const [reports,tickets]=await Promise.all([rows("ticket_reports"),rows("tickets")]);
  const ticketMap=Object.fromEntries(tickets.map(t=>[t.id,t]));
- const rowsHtml=await Promise.all(reports.map(async r=>{
+ const photoPaths=[...new Set(reports.map(r=>r.photo_url).filter(Boolean))];
+ const photoUrlByPath=new Map();
+ if(photoPaths.length){
+  try{
+   const {data,error}=await db.storage.from("report-photos").createSignedUrls(photoPaths,3600);
+   if(error)throw error;
+   (data||[]).forEach(item=>{if(item.path&&item.signedUrl)photoUrlByPath.set(item.path,item.signedUrl);});
+  }catch(e){console.warn("Completion report photo URLs:",e);}
+ }
+ const rowsHtml=reports.map(r=>{
   const t=ticketMap[r.ticket_id]||{};
-  let photo="";
-  if(r.photo_url){
-   try{const {data}=await db.storage.from("report-photos").createSignedUrl(r.photo_url,3600);if(data?.signedUrl)photo='<a href="'+esc(data.signedUrl)+'" target="_blank" rel="noopener">View Photo</a>';}
-   catch(e){photo="Photo unavailable";}
-  }
+  const signedPhoto=r.photo_url?photoUrlByPath.get(r.photo_url):"";
+  const photo=r.photo_url?(signedPhoto?'<a href="'+esc(signedPhoto)+'" target="_blank" rel="noopener">View Photo</a>':"Photo unavailable"):"";
   const detail='<details><summary>View technical details</summary><div class="small" style="line-height:1.9;padding:8px 0">'+
    'MAC / Serial: '+esc(r.ont_sn_mac||"-")+'<br>Splitter Port: '+esc(r.splitter_port||"-")+'<br>Rx Power: '+esc(r.rx_power_dbm??"-")+' dBm<br>Drop Cable: '+esc(r.drop_cable_m??"-")+' m<br>Fast Connector: '+esc(r.fast_conn_qty??0)+'<br>Install User ID: '+esc(r.install_user_id==="__NO_PPPOE_ID__"?"ID အလွတ်":(r.install_user_id||"-"))+'<br>WAN Access: '+esc(r.wan_access||"-")+'<br>Root Cause: '+esc(r.root_cause||"-")+'<br>Remarks: '+esc(r.remarks||r.report_text||"-")+'<br>Photo: '+photo+'</div></details>';
   const action=r.admin_verify==="Pending"?'<div class="actions"><button onclick="window.reviewCompletionReport(\''+r.id+'\',\'Approved\')">Approve</button><button class="danger" onclick="window.reviewCompletionReport(\''+r.id+'\',\'Rework\')">Send Rework</button></div>':"";
-  return '<tr><td>'+esc(t.customer_name||r.ticket_id)+'</td><td>'+esc(t.issue_type||"-")+'</td><td>'+esc(t.priority||"Normal")+'</td><td>'+esc(r.submitted_by.slice(0,8))+'</td><td>'+esc(r.admin_verify||"Pending")+'</td><td>'+new Date(r.created_at).toLocaleString()+'</td><td>'+detail+action+'</td></tr>';
- }));
+  return '<tr><td>'+esc(t.customer_name||r.ticket_id)+'</td><td>'+esc(t.issue_type||"-")+'</td><td>'+esc(t.priority||"Normal")+'</td><td>'+esc((r.submitted_by||"").slice(0,8))+'</td><td>'+esc(r.admin_verify||"Pending")+'</td><td>'+new Date(r.created_at).toLocaleString()+'</td><td>'+detail+action+'</td></tr>';
+ });
  $("completion").innerHTML='<div class="card"><h3>Completion Reports · Admin Verification</h3><div class="small muted">Pending Report ကို စစ်ဆေးပြီး Approve သို့မဟုတ် Rework ပြန်ပို့နိုင်ပါသည်။</div>'+table(["Customer","Type","Priority","Submitted By","Decision","Submitted At","Review"],rowsHtml.join(""))+'</div>';
  window.reviewCompletionReport=async(id,decision)=>{
   const label=decision==="Approved"?"Approve":"Rework ပြန်ပို့";
