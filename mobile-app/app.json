@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "UR ISP",
-    "slug": "ur-isp-mobile",
+    "slug": "ur-isp",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
