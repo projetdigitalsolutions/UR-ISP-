@@ -138,7 +138,7 @@ window.addEventListener("appinstalled",()=>{installButton.hidden=true;});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("Service worker registration failed",error)));}
 
 // Build identifier is embedded so a newly opened app can compare against version.json.
-const APP_BUILD_VERSION="20261228-field-ticket-summary-zone-filter-32";;;;
+const APP_BUILD_VERSION="20261228-field-roster-permission-fix-33";;;;
 // Safe application update monitor. It only notifies; it never reloads automatically.
 (async()=>{
  const currentBuild=APP_BUILD_VERSION;
@@ -625,7 +625,7 @@ async function renderInventory(){
 }
 function inventoryTable(data){return table(["Category","Item","SKU","Stock","Unit","Low Stock"],data.map(i=>`<tr><td>${esc(i.category||"Other")}</td><td>${esc(i.item_name)}</td><td>${esc(i.sku)}</td><td><b>${i.stock_qty}</b></td><td>${esc(i.unit)}</td><td>${i.stock_qty<=i.low_stock_alert?'<span class="pill bad">LOW</span>':"OK"}</td></tr>`).join(""));}
 async function renderField(){
- const allTickets=await rows("tickets");await loadAssignedDisplayNames(allTickets);
+ const allTickets=await rows("tickets");state.assignedDisplayNames={[state.user.id]:String(state.profile?.display_name||state.user.email||"You")};
  const jobs=allTickets.filter(t=>!["COMPLETED","CLOSED","VERIFIED"].includes(String(t.status||"").toUpperCase())&&(t.assigned_to_user_id===state.user.id||t.assigned_to===state.user.id));
  const {data:inv,error:invError}=await db.rpc("field_material_catalog");if(invError)throw invError;
  const zones=[...new Set(jobs.map(t=>String(t.zone||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
