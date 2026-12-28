@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "UR ISP",
+    "slug": "ur-isp-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "urisp",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "asia.urisp.mobile"
+    },
+    "android": {
+      "package": "asia.urisp.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#123B78"
+      }
+    },
+    "splash": {
+      "backgroundColor": "#123B78"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "REPLACE_WITH_EXPO_PROJECT_ID"
+      }
+    }
+  }
+}
