@@ -138,7 +138,7 @@ window.addEventListener("appinstalled",()=>{installButton.hidden=true;});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("Service worker registration failed",error)));}
 
 // Build identifier is embedded so a newly opened app can compare against version.json.
-const APP_BUILD_VERSION="20261228-field-phone-plan-columns-34";;;;
+const APP_BUILD_VERSION="20261228-field-pppoe-review-filter-35";;;;
 // Safe application update monitor. It only notifies; it never reloads automatically.
 (async()=>{
  const currentBuild=APP_BUILD_VERSION;
@@ -711,7 +711,7 @@ async function renderField(){
     }
    });
    if(released.length)installIdMode.innerHTML+='<optgroup label="အတည်ပြုပြီး Terminate လုပ်ထားသော PPPoE ID">'+released.map(a=>'<option value="'+esc(a.username)+'">'+esc(a.username)+' · ပြန်သုံးရန်</option>').join("")+'</optgroup>';
-   if(idsNeedingReview.length)installIdMode.innerHTML+='<optgroup label="စစ်ဆေးရန် (Free User / Reserved ဖြစ်နိုင်)">'+idsNeedingReview.sort().map(name=>'<option value="" disabled>'+esc(name)+' · NEEDS REVIEW</option>').join("")+'</optgroup>';
+
    if(unused.length)installIdMode.innerHTML+='<optgroup label="အသုံးမပြုရသေးသော PPPoE ID">'+unused.map(a=>'<option value="'+esc(a.username)+'">'+esc(a.username)+'</option>').join("")+'</optgroup>';
    if(!available.length)installIdMode.innerHTML+='<option value="" disabled>လက်ရှိ ပြန်သုံးနိုင်သော PPPoE ID မရှိပါ</option>';
   }
