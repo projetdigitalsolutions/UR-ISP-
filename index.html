@@ -7,7 +7,7 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <style>
-:root{--bg:#f4f7fb;--card:#fff;--ink:#152238;--muted:#6b7890;--line:#e5eaf2;--brand:#1769aa;--nav:#10253f;--good:#16845b;--bad:#c43d4b;--warn:#a96a00}body.owner-theme{--brand:#e87518;--nav:#7b350d}body.owner-theme .appbar{background:#b94f0b}body.owner-theme .appbar button{color:#9b3e08}body.owner-theme .side{background:linear-gradient(180deg,#7b350d,#a94b0d)}body.owner-theme button:not(.secondary):not(.danger){background:#e87518}body.owner-theme .nav button.active{background:#f18a36;color:#fff}.appbar-brand:before{display:none}.ur-logo{display:block;width:100%;max-width:150px;height:auto;object-fit:contain;object-position:center}.appbar .ur-logo{width:38px;height:38px;max-width:38px;object-fit:contain;object-position:center}.appbar-brand-wrap{display:flex;align-items:center;justify-content:center;gap:9px}.appbar .ur-logo{flex:0 0 38px;width:38px;height:38px;object-fit:contain;object-position:center}.login{ text-align:center}.login form{text-align:left}.login .ur-logo{display:block;width:150px;height:150px;object-fit:contain;object-position:center;margin:0 auto 12px}.side{ text-align:center}.side .ur-logo{display:block;width:100px;height:100px;object-fit:contain;object-position:center;margin:0 auto 12px}.owner-report-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.owner-report-card{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:16px}.owner-report-card h3{margin:0 0 12px;font-size:16px}.owner-report-card .metric{font-size:28px}.owner-report-meta{font-size:12px;color:var(--muted);line-height:1.8}
+:root{--bg:#f4f7fb;--card:#fff;--ink:#152238;--muted:#6b7890;--line:#e5eaf2;--brand:#1769aa;--nav:#10253f;--good:#16845b;--bad:#c43d4b;--warn:#a96a00}body.owner-theme{--brand:#e87518;--nav:#7b350d}body.owner-theme .appbar{background:#b94f0b}body.owner-theme .appbar button{color:#9b3e08}body.owner-theme .side{background:linear-gradient(180deg,#7b350d,#a94b0d)}body.owner-theme button:not(.secondary):not(.danger){background:#e87518}body.owner-theme .nav button.active{background:#f18a36;color:#fff}.appbar-brand:before{display:none}.ur-logo{display:block;width:100%;max-width:150px;height:auto;object-fit:contain;object-position:center}.appbar .ur-logo{width:38px;height:38px;max-width:38px;object-fit:contain;object-position:center}.appbar-brand-wrap{display:flex;align-items:center;justify-content:center;gap:9px}.appbar .ur-logo{flex:0 0 38px;width:38px;height:38px;object-fit:contain;object-position:center}.remember-row{display:flex;align-items:center;gap:8px;font-weight:500;margin:12px 0 0}.remember-row input{width:auto;margin:0}.login{ text-align:center}.login form{text-align:left}.login .ur-logo{display:block;width:150px;height:150px;object-fit:contain;object-position:center;margin:0 auto 12px}.side{ text-align:center}.side .ur-logo{display:block;width:100px;height:100px;object-fit:contain;object-position:center;margin:0 auto 12px}.owner-report-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.owner-report-card{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:16px}.owner-report-card h3{margin:0 0 12px;font-size:16px}.owner-report-card .metric{font-size:28px}.owner-report-meta{font-size:12px;color:var(--muted);line-height:1.8}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}.appbar{height:48px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 14px;background:#123b78;color:#fff;box-shadow:0 2px 8px #0002;position:sticky;top:0;z-index:30}.appbar-brand{font-size:14px;font-weight:800;letter-spacing:.2px}.appbar-hint{font-size:11px;color:#dbeafe;font-weight:500}.appbar button{background:#fff;color:#123b78;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:700}.appbar button[hidden]{display:none}button,input,select,textarea{font:inherit}button{border:0;border-radius:9px;padding:10px 14px;background:var(--brand);color:white;cursor:pointer}button.secondary{background:#eaf1f8;color:#17436b}button.danger{background:#b83b48}button:disabled{opacity:.5;cursor:not-allowed}input,select,textarea{width:100%;border:1px solid var(--line);border-radius:9px;padding:10px;background:white;color:var(--ink)}label{display:block;font-weight:650;font-size:13px;margin:10px 0 5px}.hidden{display:none!important}.muted{color:var(--muted)}.small{font-size:12px}.login{max-width:430px;margin:8vh auto;padding:28px;background:white;border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 40px #132b4512}.login h1{margin:0 0 5px}.shell{display:grid;grid-template-columns:245px 1fr;min-height:calc(100dvh - 48px)}.side{background:var(--nav);color:white;padding:22px 14px}.brand{font-size:20px;font-weight:800;padding:0 10px 22px}.who{padding:12px;background:#ffffff12;border-radius:10px;margin-bottom:16px;font-size:13px}.nav button{display:block;width:100%;text-align:left;background:transparent;color:#d9e6f5;margin:3px 0}.nav button.active,.nav button:hover{background:#ffffff1b;color:white}.main{padding:26px;min-width:0}.top{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:22px}.top h2{margin:0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:17px;margin-bottom:15px}.metric{font-size:27px;font-weight:800}.metric-label{color:var(--muted);font-size:13px}.toolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-bottom:12px}.toolbar input{max-width:320px}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:650px}th,td{text-align:left;padding:11px 10px;border-bottom:1px solid var(--line);font-size:13px;vertical-align:top}th{color:var(--muted);font-weight:700;background:#fafbfd}.pill{display:inline-block;border-radius:99px;padding:3px 9px;background:#edf2f8;font-size:11px;font-weight:700}.pill.good{background:#e4f6ee;color:#126844}.pill.bad{background:#fdebed;color:#a62c3a}.pill.warn{background:#fff2d9;color:#865400}.formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:4px 12px}.actions{display:flex;gap:7px;flex-wrap:wrap}.notice{padding:12px 14px;border-radius:10px;background:#fff6df;color:#795400;margin:12px 0}.success{background:#e8f7ef;color:#146342}.error{background:#fdebed;color:#a62c3a}.section{display:none}.section.active{display:block}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.tabs button{background:#eaf1f8;color:#17436b}.tabs button.active{background:var(--brand);color:white}.right{margin-left:auto}.inline{display:flex;gap:8px;align-items:center}.inline input{width:auto}.empty{padding:24px;text-align:center;color:var(--muted)}@media(max-width:800px){.shell{grid-template-columns:1fr}.side{padding:12px}.nav{display:flex;overflow:auto;gap:4px}.nav button{white-space:nowrap;width:auto}.brand{padding:5px 8px}.main{padding:14px}.top{align-items:flex-start;flex-direction:column}}
 
 /* UR-ISP visual upgrade — presentation only; existing app logic and sections remain unchanged */
@@ -97,6 +97,8 @@ tr:hover td{background:#f9fbfe}
   <form id="loginForm">
     <label>Email</label><input id="email" type="email" autocomplete="username" required>
     <label>Password</label><input id="password" type="password" autocomplete="current-password" required>
+    <label class="remember-row"><input id="rememberUsername" type="checkbox"> ဒီစက်မှာ Username ကို မှတ်ထားမယ်</label>
+    <p class="small muted" style="margin:5px 0 0">Password ကို Portal က သိမ်းမထားပါ။ Sign in အောင်မြင်ပြီး Browser က Save Password မေးလာလျှင် Save ကိုရွေးပါ။</p>
     <button style="width:100%;margin-top:16px">Sign in</button>
   </form>
   <p class="small muted">Owner / ISP Admin / Intake / Field အကောင့်ဖြင့် ဝင်ပါ။</p>
@@ -136,7 +138,7 @@ window.addEventListener("appinstalled",()=>{installButton.hidden=true;});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("Service worker registration failed",error)));}
 
 // Build identifier is embedded so a newly opened app can compare against version.json.
-const APP_BUILD_VERSION="20261228-finance-tabs-simplified-27";;;;
+const APP_BUILD_VERSION="20261228-auto-logout-remember-username-28";;;;
 // Safe application update monitor. It only notifies; it never reloads automatically.
 (async()=>{
  const currentBuild=APP_BUILD_VERSION;
@@ -182,6 +184,33 @@ const SUPABASE_URL="https://tnwpqqaqngeaijxzrdvo.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_yXAWmKTLZCAmsMc0GGpNrA_E0N0hvRp";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const IMPERSONATION_KEY="urisp_owner_impersonation_v1";
+const REMEMBER_USERNAME_KEY="urisp_remembered_username_v1";
+const AUTO_LOGOUT_MS=30*60*1000;
+let lastUserActivityAt=Date.now(),idleCheckHandle=null,idleLogoutRunning=false;
+function startIdleLogout(){
+ lastUserActivityAt=Date.now();
+ if(idleCheckHandle)clearInterval(idleCheckHandle);
+ const markActivity=()=>{if(!document.hidden)lastUserActivityAt=Date.now();};
+ ["pointerdown","keydown","touchstart","wheel","click"].forEach(type=>document.addEventListener(type,markActivity,{passive:true}));
+ const checkIdle=async()=>{
+  if(idleLogoutRunning||!state.user)return;
+  if(Date.now()-lastUserActivityAt>=AUTO_LOGOUT_MS){
+   idleLogoutRunning=true;
+   try{await db.auth.signOut();}catch(e){console.warn("Auto logout:",e);}
+   sessionStorage.removeItem(IMPERSONATION_KEY);
+   location.reload();
+  }
+ };
+ idleCheckHandle=setInterval(checkIdle,15000);
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkIdle();});
+}
+const rememberedUsername=localStorage.getItem(REMEMBER_USERNAME_KEY);
+if(rememberedUsername){$("email").value=rememberedUsername;$("rememberUsername").checked=true;}
+$("rememberUsername").addEventListener("change",()=>{
+ if($("rememberUsername").checked){if($("email").value.trim())localStorage.setItem(REMEMBER_USERNAME_KEY,$("email").value.trim());}
+ else localStorage.removeItem(REMEMBER_USERNAME_KEY);
+});
+$("email").addEventListener("input",()=>{if($("rememberUsername").checked)localStorage.setItem(REMEMBER_USERNAME_KEY,$("email").value.trim());});
 const $=id=>document.getElementById(id);
 const state={user:null,profile:null,member:null,client:null,plan:null,subscription:null,permissions:{},entitlements:{},owner:false,customers:[],tickets:[],inventory:[],members:[]};
 const roleNames={owner:"Platform Owner",admin:"ISP Admin",intake:"Intake",field:"Field"};
@@ -199,6 +228,7 @@ function addNav(){const role=state.owner?"owner":state.member?.role||"field";con
 async function loadSession(){
  const {data:{session}}=await db.auth.getSession();if(!session){$("loginView").classList.remove("hidden");$("appView").classList.add("hidden");return;}
  state.user=session.user;
+ startIdleLogout();
  const impersonationRaw=sessionStorage.getItem(IMPERSONATION_KEY);
  const impersonation=impersonationRaw?JSON.parse(impersonationRaw):null;
  const {data:profile,error:pErr}=await db.from("profiles").select("*").eq("id",state.user.id).maybeSingle();
