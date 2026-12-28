@@ -138,7 +138,7 @@ window.addEventListener("appinstalled",()=>{installButton.hidden=true;});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("Service worker registration failed",error)));}
 
 // Build identifier is embedded so a newly opened app can compare against version.json.
-const APP_BUILD_VERSION="20261228-field-jobs-admin-hidden-30";;;;
+const APP_BUILD_VERSION="20261228-admin-ticket-summary-zone-filter-31";;;;
 // Safe application update monitor. It only notifies; it never reloads automatically.
 (async()=>{
  const currentBuild=APP_BUILD_VERSION;
@@ -455,9 +455,11 @@ async function loadAssignedDisplayNames(data){
 }
 async function renderTickets(){
  const data=await rows("tickets");state.tickets=data;await loadAssignedDisplayNames(data);
- $("tickets").innerHTML=`<div class="card"><h3>Ticket List</h3><div class="toolbar"><input id="ticketSearch" placeholder="Search customer / phone / ticket"><select id="ticketFilter"><option value="">All status</option><option>OPEN</option><option>ASSIGNED</option><option>ACKNOWLEDGED</option><option>IN_PROGRESS</option><option>COMPLETED</option><option>VERIFIED</option><option>REWORK</option><option>CLOSED</option></select><button class="secondary" id="ticketCsv">Export CSV</button></div><div id="ticketTable">${ticketTable(data)}</div></div>`;
- const filter=()=>{const s=$("ticketSearch").value.toLowerCase(),st=$("ticketFilter").value;$("ticketTable").innerHTML=ticketTable(data.filter(t=>(!st||t.status===st)&&JSON.stringify(t).toLowerCase().includes(s)));};
- $("ticketSearch").oninput=filter;$("ticketFilter").onchange=filter;$("ticketCsv").onclick=()=>exportXlsx(data,"UR-ISP-Tickets.xlsx");
+ const openStatuses=["COMPLETED","VERIFIED","CLOSED"];
+ const zones=[...new Set(data.map(t=>String(t.zone||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+ $("tickets").innerHTML=`<div class="card"><h3>Ticket List</h3><div class="toolbar"><input id="ticketSearch" placeholder="Search customer / phone / ticket"><select id="ticketFilter"><option value="">All status</option><option>OPEN</option><option>ASSIGNED</option><option>ACKNOWLEDGED</option><option>IN_PROGRESS</option><option>COMPLETED</option><option>VERIFIED</option><option>REWORK</option><option>CLOSED</option></select><select id="ticketZoneFilter"><option value="">All Wards / Zones</option>${zones.map(z=>'<option value="'+esc(z)+'">'+esc(z)+'</option>').join("")}</select><button class="secondary" id="ticketCsv">Export CSV</button></div><div id="ticketTypeSummary" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0"></div><div id="ticketTable">${ticketTable(data)}</div></div>`;
+ const filter=()=>{const s=$("ticketSearch").value.toLowerCase(),st=$("ticketFilter").value,zone=$("ticketZoneFilter").value;const filtered=data.filter(t=>(!st||t.status===st)&&(!zone||String(t.zone||"").trim()===zone)&&JSON.stringify(t).toLowerCase().includes(s));$("ticketTable").innerHTML=ticketTable(filtered);const unfinished=filtered.filter(t=>!openStatuses.includes(String(t.status||"").toUpperCase()));const types=[["INSTALL","Install"],["COMPLAIN","Complain"],["RELOCATION","Relocation"]];$("ticketTypeSummary").innerHTML=types.map(([key,label])=>'<div class="card"><div class="small muted">'+label+' · မပြီးသေး</div><h2 style="margin:6px 0">'+unfinished.filter(t=>String(t.issue_type||"").toUpperCase()===key).length+'</h2></div>').join("");};
+ $("ticketSearch").oninput=filter;$("ticketFilter").onchange=filter;$("ticketZoneFilter").onchange=filter;$("ticketCsv").onclick=()=>exportXlsx(data,"UR-ISP-Tickets.xlsx");filter();
  $("ticketTable").onclick=async e=>{
   const deleteBtn=e.target.closest("[data-ticket-delete]");
   const closeBtn=e.target.closest("[data-ticket-close]");
