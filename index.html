@@ -184,6 +184,8 @@ const SUPABASE_URL="https://tnwpqqaqngeaijxzrdvo.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_yXAWmKTLZCAmsMc0GGpNrA_E0N0hvRp";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const IMPERSONATION_KEY="urisp_owner_impersonation_v1";
+
+const $=id=>document.getElementById(id);
 const REMEMBER_USERNAME_KEY="urisp_remembered_username_v1";
 const AUTO_LOGOUT_MS=30*60*1000;
 let lastUserActivityAt=Date.now(),idleCheckHandle=null,idleLogoutRunning=false;
@@ -211,7 +213,6 @@ $("rememberUsername").addEventListener("change",()=>{
  else localStorage.removeItem(REMEMBER_USERNAME_KEY);
 });
 $("email").addEventListener("input",()=>{if($("rememberUsername").checked)localStorage.setItem(REMEMBER_USERNAME_KEY,$("email").value.trim());});
-const $=id=>document.getElementById(id);
 const state={user:null,profile:null,member:null,client:null,plan:null,subscription:null,permissions:{},entitlements:{},owner:false,customers:[],tickets:[],inventory:[],members:[]};
 const roleNames={owner:"Platform Owner",admin:"ISP Admin",intake:"Intake",field:"Field"};
 const navItems=[["dashboard","Dashboard",["owner","admin","intake","field"]],["owner","ISP & Subscription",["owner"]],["plans","Plans & Packages",["owner"]],["internetPackages","Internet Packages",["admin"]],["customers","Customers",["admin","intake"]],["tickets","All Tickets",["admin","intake"]],["completion","Completion Reports",["admin"]],["intake","Intake Desk",["admin","intake"]],["field","Field Jobs",["admin","field"]],["inventory","Inventory",["admin","intake"]],["members","Users & Permissions",["admin"]],["finance","Finance Ledger",["admin","intake"]],["reports","Credits & Reports",["admin"]],["auditLogs","Update Logs",["owner","admin"]],["billingSettings","Billing Rules",["admin"]]];
