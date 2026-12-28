@@ -1,0 +1,44 @@
+name: UR ISP Mobile - Android Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: Branch containing the mobile app
+        required: true
+        default: mobile-app-foundation
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  android-preview:
+    name: Build Android APK with Expo
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out mobile app source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_branch }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install app dependencies
+        working-directory: mobile-app
+        run: npm install
+
+      - name: Link Expo project
+        working-directory: mobile-app
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: npx --yes eas-cli@latest init --force --non-interactive
+
+      - name: Build Android APK
+        working-directory: mobile-app
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: npx --yes eas-cli@latest build --platform android --profile preview --non-interactive
