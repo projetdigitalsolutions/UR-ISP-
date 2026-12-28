@@ -893,7 +893,7 @@ const OWNER_BACKUP_TABLES=[
  ["finance_invoice_counters","Invoice Counters"],["finance_invoices","Invoices"],["finance_payments","Payments"],["finance_ledger","Finance Ledger"],
  ["report_orders","Report Orders"],["report_access","Report Access"],["report_payments","Report Payments"],
  ["credit_wallets","Credit Wallets"],["credit_transactions","Credit Transactions"],["credit_lots","Credit Lots"],
- ["isp_billing_settings","ISP Billing Settings"],["isp_branding","ISP Branding"],["google_sheet_backup_isps","Google Sheets ISP Settings"],["google_sheet_backup_queue","Google Sheets Queue"],
+ ["isp_billing_settings","ISP Billing Settings"],["isp_branding","ISP Branding"],
  ["owner_isp_backups","Backup History"],["owner_impersonation_logs","Owner Impersonation"],["audit_logs","Audit Logs"]
 ];
 async function ownerFetchAll(table,ispId){
@@ -922,9 +922,17 @@ async function ownerCreateIspBackup(ispId,ispName){
  set("Database Records စုဆောင်းနေပါသည်...");
  const wb=XLSX.utils.book_new(),counts={},allRows={};let total=0;
  for(const [table,sheet] of OWNER_BACKUP_TABLES){set("Backup လုပ်နေပါသည်: "+sheet);const rows=await ownerFetchAll(table,ispId);allRows[table]=rows;counts[table]=rows.length;total+=rows.length;const safe=rows.length?rows:[{Info:"No records"}];XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(safe),sheet.slice(0,31));}
+ set("Protected backup tables ကို Secure Server မှ စုဆောင်းနေပါသည်...");
+ const {data:internalBackup,error:internalBackupError}=await db.functions.invoke("manage-isp-users",{body:{action:"owner_export_isp_backup_data",isp_id:ispId}});
+ if(internalBackupError)throw new Error("Secure backup export: "+await readableError(internalBackupError));
+ if(internalBackup?.error)throw new Error(internalBackup.error);
+ for(const [table,sheet] of [["google_sheet_backup_isps","Google Sheets ISP Settings"],["google_sheet_backup_queue","Google Sheets Queue"],["report_order_lot_debits","Report Credit Debits"]]){
+  const rows=internalBackup?.tables?.[table]||[];allRows[table]=rows;counts[table]=rows.length;total+=rows.length;
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{Info:"No records"}]),sheet.slice(0,31));
+ }
  const members=allRows.isp_members||[],memberIds=members.map(x=>x.id).filter(Boolean);let permissionRows=[];
  if(memberIds.length){for(let i=0;i<memberIds.length;i+=200){const {data,error}=await db.from("staff_permissions").select("*").in("member_id",memberIds.slice(i,i+200));if(error)throw new Error("Staff Permissions: "+await readableError(error));permissionRows.push(...(data||[]));}}
- counts.staff_permissions=permissionRows.length;total+=permissionRows.length;XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(permissionRows.length?permissionRows:[{Info:"No records"}]),"Staff Permissions");let lotDebitRows=[];const reportOrderIds=(allRows.report_orders||[]).map(x=>x.id).filter(Boolean);for(let i=0;i<reportOrderIds.length;i+=200){const {data,error}=await db.from("report_order_lot_debits").select("*").in("report_order_id",reportOrderIds.slice(i,i+200));if(error)throw new Error("Report Credit Debits: "+await readableError(error));lotDebitRows.push(...(data||[]));}counts.report_order_lot_debits=lotDebitRows.length;total+=lotDebitRows.length;XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(lotDebitRows.length?lotDebitRows:[{Info:"No records"}]),"Report Credit Debits");let profileRows=[];for(let i=0;i<memberIds.length;i+=200){const {data,error}=await db.from("profiles").select("id,display_name,platform_role,created_at,updated_at").in("id",members.filter(m=>memberIds.slice(i,i+200).includes(m.id)).map(m=>m.user_id));if(error)throw new Error("Member Profiles: "+await readableError(error));profileRows.push(...(data||[]));}counts.member_profiles=profileRows.length;total+=profileRows.length;XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(profileRows.length?profileRows:[{Info:"No records"}]),"Member Profiles");
+ counts.staff_permissions=permissionRows.length;total+=permissionRows.length;XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(permissionRows.length?permissionRows:[{Info:"No records"}]),"Staff Permissions");let profileRows=[];for(let i=0;i<memberIds.length;i+=200){const {data,error}=await db.from("profiles").select("id,display_name,platform_role,created_at,updated_at").in("id",members.filter(m=>memberIds.slice(i,i+200).includes(m.id)).map(m=>m.user_id));if(error)throw new Error("Member Profiles: "+await readableError(error));profileRows.push(...(data||[]));}counts.member_profiles=profileRows.length;total+=profileRows.length;XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(profileRows.length?profileRows:[{Info:"No records"}]),"Member Profiles");
  const zip=new JSZip();zip.file("README.txt","UR ISP Portal ISP Backup\\nISP: "+ispName+" ("+ispId+")\\nExcel workbook: Excel/"+ispId+"-Full-Backup.xlsx\\nStorage files are under Storage/.\\nUsers.auth_key is intentionally excluded because it is a credential.\\n");
  set("Storage Attachments Backup လုပ်နေပါသည်...");
  const storage=await ownerBuildStorageBackup(ispId,zip);
