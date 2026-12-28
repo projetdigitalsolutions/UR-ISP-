@@ -35,7 +35,7 @@ jobs:
         working-directory: mobile-app
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: npx --yes eas-cli@latest init --force --non-interactive
+        run: npx --yes eas-cli@latest init --account pro-jet-digital-solutions-co-ltd --force --non-interactive
 
       - name: Build Android APK
         working-directory: mobile-app
