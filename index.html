@@ -140,7 +140,7 @@ window.addEventListener("appinstalled",()=>{installButton.hidden=true;});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("Service worker registration failed",error)));}
 
 // Build identifier is embedded so a newly opened app can compare against version.json.
-const APP_BUILD_VERSION="20261228-service-invoice-print-52";
+const APP_BUILD_VERSION="20261228-relocation-mac-optional-53";
 // Safe application update monitor. It only notifies; it never reloads automatically.
 (async()=>{
  const currentBuild=APP_BUILD_VERSION;
@@ -665,7 +665,7 @@ async function renderField(){
   let fields="";
   if(isRelocation){
    fields=readonly("Old Address · Intake ဖြည့်ထားသည်",t.old_address)+readonly("Old Ward / Zone · Intake ဖြည့်ထားသည်",t.old_zone)+readonly("New Address · Intake ဖြည့်ထားသည်",t.address)+readonly("New Ward / Zone · Intake ဖြည့်ထားသည်",t.zone)+
-    '<div><label>New ONT MAC / Serial *</label><input name="ont_sn_mac" required></div><div><label>New Splitter Port *</label><input name="splitter_port" required></div>'+
+    '<div><label>New ONT MAC / Serial (စက်အသစ်လဲမှသာ ထည့်ပါ)</label><input name="ont_sn_mac" placeholder="စက်ဟောင်းပြန်သုံးလျှင် ဗလာထားပါ"></div><div><label>New Splitter Port *</label><input name="splitter_port" required></div>'+
     '<div><label>Drop Cable (Meter) *</label><input name="drop_cable_m" type="number" min="0" step="0.1" required></div><div><label>Fast Connector Qty *</label><input name="fast_conn_qty" type="number" min="0" step="1" value="0" required></div>'+
     '<div><label>Rx Optical Power (dBm) *</label><input name="rx_power_dbm" type="number" step="0.01" min="-27" max="-8" required></div><div><label>WAN Access *</label><select name="wan_access" required><option value="">Select</option><option>On</option><option>Off</option></select></div>'+
     '<div style="grid-column:1/-1"><label>Work Result / Remarks *</label><textarea name="report_text" rows="3" required></textarea></div>';
