@@ -2,6 +2,7 @@
   "expo": {
     "name": "UR ISP",
     "slug": "ur-isp",
+    "owner": "pro-jet-digital-solutions-co-ltd",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
@@ -18,11 +19,6 @@
     },
     "splash": {
       "backgroundColor": "#123B78"
-    },
-    "extra": {
-      "eas": {
-        "projectId": "REPLACE_WITH_EXPO_PROJECT_ID"
-      }
     }
   }
 }
