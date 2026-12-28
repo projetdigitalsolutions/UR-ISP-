@@ -138,7 +138,7 @@ window.addEventListener("appinstalled",()=>{installButton.hidden=true;});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("Service worker registration failed",error)));}
 
 // Build identifier is embedded so a newly opened app can compare against version.json.
-const APP_BUILD_VERSION="20261228-invoice-newest-first-39";;;;
+const APP_BUILD_VERSION="20261228-ticket-address-zone-40";;;;
 // Safe application update monitor. It only notifies; it never reloads automatically.
 (async()=>{
  const currentBuild=APP_BUILD_VERSION;
@@ -510,8 +510,8 @@ async function renderTickets(){
 }
 function ticketTable(data){
  const canClose=state.owner||state.member?.role==="admin";
- const rows=data.map(t=>'<tr><td>'+esc(t.customer_name)+'</td><td>'+esc(t.phone)+'</td><td>'+esc(t.issue_type)+'</td><td>'+esc(t.priority||"Normal")+'</td><td><span class="pill">'+esc(t.status)+'</span></td><td>'+esc(state.assignedDisplayNames?.[t.assigned_to_user_id||t.assigned_to]|| (t.assigned_to_user_id||t.assigned_to ? "Field Staff" : "Unassigned"))+'</td><td>'+new Date(t.created_at).toLocaleString()+'</td>'+(canClose?'<td><div class="actions"><button type="button" class="secondary" data-ticket-delete="'+esc(t.id)+'">Delete</button>'+(String(t.status||"").toUpperCase()==="CLOSED"?'':(String(t.issue_type||"").toUpperCase()==="INSTALL"&&!["VERIFIED","COMPLETED"].includes(String(t.status||"").toUpperCase())?'<span class="small muted">Verify before closing</span>':'<button type="button" class="secondary" data-ticket-close="'+esc(t.id)+'">Close Ticket</button>'))+'</div></td>':'')+'</tr>').join("");
- return table(["Customer","Phone","Type","Priority","Status","Assigned","Created",...(canClose?["Admin Action"]:[])],rows);
+ const rows=data.map(t=>'<tr><td>'+esc(t.customer_name)+'</td><td>'+esc(t.phone)+'</td><td>'+esc(t.address||"-")+'</td><td>'+esc(t.zone||"-")+'</td><td>'+esc(t.issue_type)+'</td><td>'+esc(t.priority||"Normal")+'</td><td><span class="pill">'+esc(t.status)+'</span></td><td>'+esc(state.assignedDisplayNames?.[t.assigned_to_user_id||t.assigned_to]|| (t.assigned_to_user_id||t.assigned_to ? "Field Staff" : "Unassigned"))+'</td><td>'+new Date(t.created_at).toLocaleString()+'</td>'+(canClose?'<td><div class="actions"><button type="button" class="secondary" data-ticket-delete="'+esc(t.id)+'">Delete</button>'+(String(t.status||"").toUpperCase()==="CLOSED"?'':(String(t.issue_type||"").toUpperCase()==="INSTALL"&&!["VERIFIED","COMPLETED"].includes(String(t.status||"").toUpperCase())?'<span class="small muted">Verify before closing</span>':'<button type="button" class="secondary" data-ticket-close="'+esc(t.id)+'">Close Ticket</button>'))+'</div></td>':'')+'</tr>').join("");
+ return table(["Customer","Phone","Address","Ward / Zone","Type","Priority","Status","Assigned","Created",...(canClose?["Admin Action"]:[])],rows);
 }
 async function renderIntake(){
  const [allCustomers,packageResult,assignedTicketRows]=await Promise.all([rows("customers"),db.from("internet_packages").select("id,package_name,speed_mbps,monthly_price,installation_fee").eq("isp_id",state.member.isp_id).eq("is_active",true).order("speed_mbps"),rows("tickets")]);
