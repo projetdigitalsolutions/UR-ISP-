@@ -138,7 +138,7 @@ window.addEventListener("appinstalled",()=>{installButton.hidden=true;});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("Service worker registration failed",error)));}
 
 // Build identifier is embedded so a newly opened app can compare against version.json.
-const APP_BUILD_VERSION="20261228-field-plan-display-fix-44";;;;
+const APP_BUILD_VERSION="20261228-onu-mac-fix-46";
 // Safe application update monitor. It only notifies; it never reloads automatically.
 (async()=>{
  const currentBuild=APP_BUILD_VERSION;
@@ -607,7 +607,7 @@ async function renderIntake(){
    if(f.issue_type==="RELOCATION"&&(!f.old_zone||!f.old_address))throw new Error("Relocation အတွက် Old Ward နှင့် Old Address လိုအပ်ပါသည်။");
    const packageNote=selectedPackage?"Internet Package: "+selectedPackage.package_name+" ("+selectedPackage.speed_mbps+" Mbps), Monthly: "+money(selectedPackage.monthly_price)+", Installation: "+money(selectedPackage.installation_fee):null;
    const complaintNote=f.issue_type==="COMPLAIN"?"Complaint Reason: "+f.complaint_reason:null;
-   const payload={customer_name:f.customer_name,phone:f.phone||null,viber_no:f.viber_no||null,issue_type:f.issue_type,priority:f.priority,address:f.address||null,zone:f.zone||null,old_zone:f.issue_type==="RELOCATION"?(f.old_zone||null):null,old_address:f.issue_type==="RELOCATION"?(f.old_address||null):null,notes:[packageNote,complaintNote,f.notes||null].filter(Boolean).join("\\n")||null,internet_package_id:selectedPackage?.id||null,customer_id:customerId,isp_id:state.member.isp_id,assigned_to:f.assigned_to,assigned_to_user_id:f.assigned_to,status:"ASSIGNED"};
+   const payload={customer_name:f.customer_name,phone:f.phone||null,viber_no:f.viber_no||null,issue_type:f.issue_type,complaint_reason:f.issue_type==="COMPLAIN"?(f.complaint_reason||null):null,priority:f.priority,address:f.address||null,zone:f.zone||null,old_zone:f.issue_type==="RELOCATION"?(f.old_zone||null):null,old_address:f.issue_type==="RELOCATION"?(f.old_address||null):null,notes:[packageNote,complaintNote,f.notes||null].filter(Boolean).join("\\n")||null,internet_package_id:selectedPackage?.id||null,customer_id:customerId,isp_id:state.member.isp_id,assigned_to:f.assigned_to,assigned_to_user_id:f.assigned_to,status:"ASSIGNED"};
    const {data:ticketRow,error}=await db.from("tickets").insert(payload).select("id,reserved_customer_code").single();if(error)throw error;
    msg(f.issue_type==="INSTALL"?"Install Ticket ဖန်တီးပြီးပါပြီ။ Field Report တင်ပြီး Admin Approve လုပ်မှ Customer "+(ticketRow.reserved_customer_code||"ID")+" နှင့် Finance Invoice ကို အလိုအလျောက် ဖန်တီးပါမည်။":"Ticket ဖန်တီးပြီးပါပြီ။","success");
    e.target.reset();syncTicketTypeFields();const fresh=await rows("tickets");draw(fresh);
@@ -656,7 +656,7 @@ async function renderField(){
   const t=jobs.find(x=>x.id===id);if(!t||t.status!=="IN_PROGRESS")return;
   const isInstall=String(t.issue_type||"").toUpperCase().includes("INSTALL")||String(t.issue_type||"").toUpperCase().includes("RELOCATION");
   const hasNewCustomer=String(t.issue_type||"").toUpperCase()==="INSTALL";
-  const isOnuError=String(t.issue_type||"").toUpperCase()==="COMPLAIN"&&String(t.notes||"").toLowerCase().includes("complaint reason: onu error");
+  const isOnuError=String(t.issue_type||"").toUpperCase()==="COMPLAIN"&&String(t.complaint_reason||"").trim().toLowerCase()==="onu error";
   const box=$("fieldReportCard");box.classList.remove("hidden");
   box.innerHTML='<h3>Completion Report · '+esc(t.customer_name)+'</h3><p class="small muted">Ticket: '+esc(t.id)+' · '+esc(t.issue_type)+(hasNewCustomer?' · New Customer ID: '+esc(t.reserved_customer_code||"Pending"):'')+'</p>'+
    '<form id="fieldReportForm" class="formgrid">'+
@@ -774,7 +774,7 @@ async function renderCompletionReports(){
   const signedPhoto=r.photo_url?photoUrlByPath.get(r.photo_url):"";
   const photo=r.photo_url?(signedPhoto?'<a href="'+esc(signedPhoto)+'" target="_blank" rel="noopener">View Photo</a>':"Photo unavailable"):"";
   const detail='<details><summary>View technical details</summary><div class="small" style="line-height:1.9;padding:8px 0">'+
-   (String(t.notes||"").toLowerCase().includes("complaint reason: onu error")?'New ONU MAC: ':'MAC / Serial: ')+esc(r.ont_sn_mac||"-")+'<br>Splitter Port: '+esc(r.splitter_port||"-")+'<br>Rx Power: '+esc(r.rx_power_dbm??"-")+' dBm<br>Drop Cable: '+esc(r.drop_cable_m??"-")+' m<br>Fast Connector: '+esc(r.fast_conn_qty??0)+'<br>Install User ID: '+esc(r.install_user_id==="__NO_PPPOE_ID__"?"ID အလွတ်":(r.install_user_id||"-"))+'<br>WAN Access: '+esc(r.wan_access||"-")+'<br>Root Cause: '+esc(r.root_cause||"-")+'<br>Remarks: '+esc(r.remarks||r.report_text||"-")+'<br>Photo: '+photo+'</div></details>';
+   (String(t.complaint_reason||"").trim().toLowerCase()==="onu error"?'New ONU MAC: ':'MAC / Serial: ')+esc(r.ont_sn_mac||"-")+'<br>Splitter Port: '+esc(r.splitter_port||"-")+'<br>Rx Power: '+esc(r.rx_power_dbm??"-")+' dBm<br>Drop Cable: '+esc(r.drop_cable_m??"-")+' m<br>Fast Connector: '+esc(r.fast_conn_qty??0)+'<br>Install User ID: '+esc(r.install_user_id==="__NO_PPPOE_ID__"?"ID အလွတ်":(r.install_user_id||"-"))+'<br>WAN Access: '+esc(r.wan_access||"-")+'<br>Root Cause: '+esc(r.root_cause||"-")+'<br>Remarks: '+esc(r.remarks||r.report_text||"-")+'<br>Photo: '+photo+'</div></details>';
   const action=r.admin_verify==="Pending"?'<div class="actions">'+(can("tickets.approve")?'<button onclick="window.reviewCompletionReport(\''+r.id+'\',\'Approved\')">Approve</button>':"")+(can("tickets.rework")?'<button class="danger" onclick="window.reviewCompletionReport(\''+r.id+'\',\'Rework\')">Send Rework</button>':"")+'</div>':"";
   return '<tr><td>'+esc(t.customer_name||r.ticket_id)+'</td><td>'+esc(t.issue_type||"-")+'</td><td>'+esc(t.priority||"Normal")+'</td><td>'+esc((r.submitted_by||"").slice(0,8))+'</td><td>'+esc(r.admin_verify||"Pending")+'</td><td>'+new Date(r.created_at).toLocaleString()+'</td><td>'+detail+action+'</td></tr>';
  });
