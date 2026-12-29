@@ -906,11 +906,17 @@ async function renderInventory(){
  $("invForm").onsubmit=async e=>{e.preventDefault();try{const f=Object.fromEntries(new FormData(e.target));if(f.category==="__custom__"){f.category=String(f.custom_category||"").trim();if(!f.category)throw new Error("Custom Category ထည့်ပါ");}const {error}=await db.rpc("inventory_create_item",{p_isp_id:ispId,p_category:f.category,p_item_name:f.item_name,p_sku:f.sku||null,p_unit:f.unit||"pcs",p_low_stock_alert:Number(f.low_stock_alert||10)});if(error)throw error;msg("Inventory Item သိမ်းပြီးပါပြီ။ Main Store Stock = 0 မှ စတင်ပါသည်။","success");await renderInventory();}catch(x){msg(await readableError(x),"error");}};
  const ensureInventoryModal=()=>{
   let modal=$("inventoryFormModal");
-  if(modal)return modal;
-  modal=document.createElement("div");modal.id="inventoryFormModal";modal.className="inv-modal";modal.innerHTML='<div class="inv-modal-panel" role="dialog" aria-modal="true" aria-labelledby="invModalTitle"><div class="inv-modal-head"><h3 id="invModalTitle">Inventory Form</h3><button type="button" class="secondary" id="invModalClose" aria-label="Close">ပိတ်ရန် ✕</button></div><div id="invModalBody"></div></div>';
-  document.body.appendChild(modal);
-  modal.addEventListener("click",e=>{if(e.target===modal)modal.classList.remove("show");});
-  $("invModalClose").onclick=()=>modal.classList.remove("show");
+  if(!modal){
+   modal=document.createElement("div");modal.id="inventoryFormModal";modal.className="inv-modal";
+   modal.innerHTML='<div class="inv-modal-panel" role="dialog" aria-modal="true" aria-labelledby="invModalTitle"><div class="inv-modal-head"><h3 id="invModalTitle">Inventory Form</h3><button type="button" class="secondary" data-inv-modal-close aria-label="Close">ပိတ်ရန် ✕</button></div><div id="invModalBody"></div></div>';
+   document.body.appendChild(modal);
+   modal.addEventListener("click",e=>{if(e.target===modal||e.target.closest("[data-inv-modal-close]")){e.preventDefault();modal.classList.remove("show");}});
+   modal.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();modal.classList.remove("show");}});
+  }
+  // Inline critical positioning avoids inherited app shell transforms/overflow and guarantees viewport centering.
+  Object.assign(modal.style,{position:"fixed",inset:"0",zIndex:"999999",width:"100vw",height:"100dvh",maxWidth:"none",maxHeight:"none",margin:"0",padding:"18px",boxSizing:"border-box",display:modal.classList.contains("show")?"grid":"none",placeItems:"center",alignItems:"center",justifyContent:"center",overflowY:"auto",background:"rgba(12,27,43,.68)"});
+  const panel=modal.querySelector(".inv-modal-panel");
+  if(panel)Object.assign(panel.style,{position:"relative",width:"min(760px,100%)",maxWidth:"760px",maxHeight:"calc(100dvh - 36px)",overflowY:"auto",margin:"auto",boxSizing:"border-box",background:"#fff",border:"1px solid #dce5ef",borderRadius:"18px",padding:"20px",boxShadow:"0 24px 80px rgba(0,0,0,.32)"});
   return modal;
  };
  const openInventoryForm=(formId,title,buttonText)=>{
