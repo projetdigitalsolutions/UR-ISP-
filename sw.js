@@ -1,4 +1,4 @@
-const CACHE_NAME="ur-isp-shell-v7";
+const CACHE_NAME="ur-isp-shell-v8";
 const SHELL=[
  "./","./index.html","./manifest.webmanifest","./version.json",
  "./Gemini_Generated_Image_6165eb5664e6267e.png","./assets/pwa-192.png","./assets/pwa-512.png","./assets/apple-touch-icon.png"
