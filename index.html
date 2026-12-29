@@ -914,7 +914,7 @@ async function renderInventory(){
    modal.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();modal.classList.remove("show");}});
   }
   // Inline critical positioning avoids inherited app shell transforms/overflow and guarantees viewport centering.
-  Object.assign(modal.style,{position:"fixed",inset:"0",zIndex:"999999",width:"100vw",height:"100dvh",maxWidth:"none",maxHeight:"none",margin:"0",padding:"18px",boxSizing:"border-box",display:modal.classList.contains("show")?"grid":"none",placeItems:"center",alignItems:"center",justifyContent:"center",overflowY:"auto",background:"rgba(12,27,43,.68)"});
+  Object.assign(modal.style,{position:"fixed",inset:"0",zIndex:"999999",width:"100vw",height:"100dvh",maxWidth:"none",maxHeight:"none",margin:"0",padding:"18px",boxSizing:"border-box",display:"",placeItems:"center",alignItems:"center",justifyContent:"center",overflowY:"auto",background:"rgba(12,27,43,.68)"});
   const panel=modal.querySelector(".inv-modal-panel");
   if(panel)Object.assign(panel.style,{position:"relative",width:"min(760px,100%)",maxWidth:"760px",maxHeight:"calc(100dvh - 36px)",overflowY:"auto",margin:"auto",boxSizing:"border-box",background:"#fff",border:"1px solid #dce5ef",borderRadius:"18px",padding:"20px",boxShadow:"0 24px 80px rgba(0,0,0,.32)"});
   return modal;
