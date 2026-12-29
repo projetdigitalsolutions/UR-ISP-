@@ -109,6 +109,10 @@ tr:hover td{background:#f9fbfe}
 
 
 
+/* Inventory subtabs stay in one horizontal row and can be scrolled on narrow screens. */
+.inv-subtabs{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;white-space:nowrap;gap:7px;padding:4px 2px 12px;margin-bottom:10px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.inv-subtabs button{flex:0 0 auto;white-space:nowrap;min-width:max-content}
+.inv-subtabs button.active{background:var(--brand);color:#fff}
 /* Mandatory release gate: blocks both login and active portal until upgrade */
 #appUpdateNotice{display:none;position:fixed;inset:0;z-index:100000;background:rgba(12,27,43,.72);align-items:center;justify-content:center;padding:20px}
 #appUpdateNotice.show{display:flex}
@@ -341,12 +345,14 @@ window.setInterval(restoreUpgradeDraft,700);
 (() => {
 const SUPABASE_URL="https://tnwpqqaqngeaijxzrdvo.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_yXAWmKTLZCAmsMc0GGpNrA_E0N0hvRp";
-const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+// Keep authentication tab-scoped: closing this browser tab ends the login session.
+try{localStorage.removeItem("sb-tnwpqqaqngeaijxzrdvo-auth-token");}catch{}
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{storage:window.sessionStorage,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const IMPERSONATION_KEY="urisp_owner_impersonation_v1";
 
 const $=id=>document.getElementById(id);
 const REMEMBER_USERNAME_KEY="urisp_remembered_username_v1";
-const AUTO_LOGOUT_MS=30*60*1000;
+const AUTO_LOGOUT_MS=15*60*1000;
 let lastUserActivityAt=Date.now(),idleCheckHandle=null,idleLogoutRunning=false;
 function startIdleLogout(){
  lastUserActivityAt=Date.now();
@@ -852,6 +858,32 @@ async function renderInventory(){
  (canManage?'<div class="card"><h3>Field Stock · Field တစ်ဦးချင်းစီ</h3>'+table(["Field","Category","Item","Balance","Unit"],fieldStock.map(x=>'<tr><td>'+esc(x.field_name)+'</td><td>'+esc(x.category||"")+'</td><td>'+esc(x.item_name)+'</td><td><b>'+Number(x.quantity||0)+'</b></td><td>'+esc(x.unit||"")+'</td></tr>').join(""))+'</div>':'')+
  (canManage?'<div class="card"><h3>ONU MAC / Serial Register</h3>'+table(["ONU Item","MAC / Serial","Status","Field","Customer","Ticket"],serials.map(x=>'<tr><td>'+esc(itemById[x.inventory_id]?.item_name||"ONU")+'</td><td><b>'+esc(x.mac_address)+'</b></td><td>'+esc(x.status)+'</td><td>'+esc(fields.find(y=>y.id===x.field_member_id)?.name||"—")+'</td><td>'+esc(customerById[x.customer_id]?.full_name||customerById[x.customer_id]?.customer_code||"—")+'</td><td>'+esc(x.ticket_id||"—")+'</td></tr>').join(""))+'</div>'+
  '<div class="card"><h3>Stock Movement History · နောက်ဆုံး 100 ခု</h3>'+table(["Date","Action","Item","Qty","From","To","Reason"],moves.map(x=>'<tr><td>'+new Date(x.created_at).toLocaleString("en-GB",{timeZone:"Asia/Yangon"})+'</td><td>'+esc(x.movement_type)+'</td><td>'+esc(itemById[x.inventory_id]?.item_name||"")+'</td><td>'+Number(x.quantity||0)+'</td><td>'+esc(x.from_location||"—")+'</td><td>'+esc(x.to_location||"—")+'</td><td>'+esc(x.reason||x.note||"")+'</td></tr>').join(""))+'</div>':'');
+ // Present each inventory work area as a clear, horizontally scrollable subtab.
+ const inventoryCards=[...$("inventory").children].filter(el=>el.classList.contains("card"));
+ const inventoryTabs=document.createElement("div");
+ inventoryTabs.className="tabs inv-subtabs";
+ inventoryTabs.setAttribute("role","tablist");
+ inventoryTabs.setAttribute("aria-label","Inventory sections");
+ const activateInventoryTab=index=>{
+  inventoryCards.forEach((card,i)=>card.classList.toggle("hidden",i!==index));
+  [...inventoryTabs.children].forEach((button,i)=>{
+   const active=i===index;
+   button.classList.toggle("active",active);
+   button.setAttribute("aria-selected",String(active));
+   button.tabIndex=active?0:-1;
+  });
+ };
+ inventoryCards.forEach((card,index)=>{
+  const heading=card.querySelector("h3")?.textContent?.trim()||("Section "+(index+1));
+  const tab=document.createElement("button");
+  tab.type="button";tab.textContent=heading;tab.setAttribute("role","tab");
+  tab.setAttribute("aria-selected",String(index===0));tab.tabIndex=index===0?0:-1;
+  tab.addEventListener("click",()=>activateInventoryTab(index));
+  inventoryTabs.appendChild(tab);
+  card.setAttribute("role","tabpanel");
+  card.setAttribute("aria-label",heading);
+ });
+ if(inventoryCards.length){$("inventory").prepend(inventoryTabs);activateInventoryTab(0);}
  $("invSearch").oninput=e=>$("invTable").innerHTML=inventoryTable(data.filter(x=>JSON.stringify(x).toLowerCase().includes(e.target.value.toLowerCase())),canManage);
  $("invExport").onclick=()=>exportXlsx(data,"UR-ISP-Inventory.xlsx");
  if(!canManage)return;
