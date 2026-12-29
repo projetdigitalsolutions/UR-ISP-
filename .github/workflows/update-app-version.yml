@@ -55,7 +55,7 @@ jobs:
           }
           with open("version.json", "w", encoding="utf-8") as target:
               json.dump(metadata, target, ensure_ascii=False, indent=2)
-              target.write("\\n")
+              target.write("\n")
           PY
 
       - name: Commit build identifier and version metadata
