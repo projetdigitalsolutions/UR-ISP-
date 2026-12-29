@@ -891,8 +891,10 @@ async function renderChangePassword(){
   if(newPassword===currentPassword){msg("Password အသစ်သည် လက်ရှိ Password နှင့် မတူရပါ။","error");return;}
   button.disabled=true;button.textContent="Saving...";
   try{
-   const {error}=await db.auth.updateUser({password:newPassword,current_password:currentPassword});
-   if(error)throw error;
+   const {error:verifyError}=await db.auth.signInWithPassword({email:state.user.email,password:currentPassword});
+   if(verifyError)throw new Error("လက်ရှိ Password မမှန်ကန်ပါ။");
+   const {error:updateError}=await db.auth.updateUser({password:newPassword});
+   if(updateError)throw updateError;
    form.reset();msg("ISP Admin Password ကို အောင်မြင်စွာ ပြောင်းပြီးပါပြီ။ နောက်တစ်ကြိမ် Login ဝင်ရာတွင် Password အသစ်ကို အသုံးပြုပါ။","success");
   }catch(err){msg(await readableError(err),"error");}
   finally{button.disabled=false;button.textContent="Save New Password";}
