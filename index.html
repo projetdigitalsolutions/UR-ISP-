@@ -910,14 +910,20 @@ async function renderInventory(){
    modal=document.createElement("div");modal.id="inventoryFormModal";modal.className="inv-modal";
    modal.innerHTML='<div class="inv-modal-panel" role="dialog" aria-modal="true" aria-labelledby="invModalTitle"><div class="inv-modal-head"><h3 id="invModalTitle">Inventory Form</h3><button type="button" class="secondary" data-inv-modal-close aria-label="Close">ပိတ်ရန် ✕</button></div><div id="invModalBody"></div></div>';
    document.body.appendChild(modal);
-   modal.addEventListener("click",e=>{if(e.target===modal||e.target.closest("[data-inv-modal-close]")){e.preventDefault();modal.classList.remove("show");}});
-   modal.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();modal.classList.remove("show");}});
+   modal.addEventListener("click",e=>{if(e.target===modal||e.target.closest("[data-inv-modal-close]")){e.preventDefault();closeInventoryModal();}});
+   modal.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();closeInventoryModal();}});
   }
-  // Inline critical positioning avoids inherited app shell transforms/overflow and guarantees viewport centering.
-  Object.assign(modal.style,{position:"fixed",inset:"0",zIndex:"999999",width:"100vw",height:"100dvh",maxWidth:"none",maxHeight:"none",margin:"0",padding:"18px",boxSizing:"border-box",display:"",placeItems:"center",alignItems:"center",justifyContent:"center",overflowY:"auto",background:"rgba(12,27,43,.68)"});
+  Object.assign(modal.style,{position:"fixed",inset:"0",zIndex:"999999",width:"100vw",height:"100dvh",maxWidth:"none",maxHeight:"none",margin:"0",padding:"18px",boxSizing:"border-box",display:"none",placeItems:"center",alignItems:"center",justifyContent:"center",overflowY:"auto",background:"rgba(12,27,43,.68)"});
   const panel=modal.querySelector(".inv-modal-panel");
   if(panel)Object.assign(panel.style,{position:"relative",width:"min(760px,100%)",maxWidth:"760px",maxHeight:"calc(100dvh - 36px)",overflowY:"auto",margin:"auto",boxSizing:"border-box",background:"#fff",border:"1px solid #dce5ef",borderRadius:"18px",padding:"20px",boxShadow:"0 24px 80px rgba(0,0,0,.32)"});
   return modal;
+ };
+ const closeInventoryModal=()=>{
+  const modal=$("inventoryFormModal");
+  if(modal){modal.style.display="none";modal.classList.remove("show");}
+ };
+ const showInventoryModal=modal=>{
+  modal.style.display="grid";modal.classList.add("show");
  };
  const openInventoryForm=(formId,title,buttonText)=>{
   const form=$(formId);if(!form)return;
@@ -926,7 +932,7 @@ async function renderInventory(){
   const launch=document.createElement("button");launch.type="button";launch.className="secondary inv-open-form";launch.textContent=buttonText;
   form.classList.add("hidden");
   card.insertBefore(launch,form);
-  launch.onclick=()=>{ $("invModalTitle").textContent=title;host.replaceChildren(form);form.classList.remove("hidden");modal.classList.add("show");const first=form.querySelector("input:not([type=hidden]):not([disabled]),select:not([disabled]),textarea:not([disabled])");if(first)first.focus(); };
+  launch.onclick=()=>{ $("invModalTitle").textContent=title;host.replaceChildren(form);form.classList.remove("hidden");showInventoryModal(modal);const first=form.querySelector("input:not([type=hidden]):not([disabled]),select:not([disabled]),textarea:not([disabled])");if(first)first.focus(); };
  };
  [
   ["invIn","Store IN · ပစ္စည်းဝင်","Store IN Form ဖွင့်ရန်"],
@@ -943,9 +949,9 @@ async function renderInventory(){
   host.innerHTML='<form id="invItemEditForm" class="formgrid"><div><label>Category</label><input name="category" required></div><div><label>Item Name</label><input name="item_name" required></div><div><label>SKU</label><input name="sku"></div><div><label>Main Store Stock</label><input name="stock_qty" type="number" min="0" step="1" required></div><div><label>Unit</label><input name="unit" required></div><div><label>Low Stock Alert</label><input name="low_stock_alert" type="number" min="0" step="1" required></div><div id="invStockEditNote" class="small muted" style="grid-column:1/-1"></div><div style="grid-column:1/-1"><label>ပြင်ဆင်ရသည့်အကြောင်းပြချက်</label><input name="reason" required minlength="3"></div><div class="actions" style="grid-column:1/-1"><button type="submit">Save Item Changes</button><button type="button" class="secondary" id="invEditCancel">Cancel</button></div></form>';
   const form=$("invItemEditForm");
   for(const [key,value] of Object.entries({category:item.category||"Other",item_name:item.item_name||"",sku:item.sku||"",stock_qty:item.stock_qty??0,unit:item.unit||"pcs",low_stock_alert:item.low_stock_alert??10}))form.elements[key].value=value;const isOnu=String(item.category||"").toLowerCase()==="onu";form.elements.stock_qty.readOnly=isOnu;$("invStockEditNote").textContent=isOnu?"ONU Stock ကို MAC Detail နှင့် ချိတ်ဆက်ထားသောကြောင့် ဒီနေရာမှ တိုက်ရိုက်မပြင်နိုင်ပါ။ Store IN / ONU Detail Register မှတစ်ဆင့်သာ ပြင်ဆင်ပါ။":"Main Store လက်ကျန်ကို ဒီနေရာမှ ပြင်နိုင်ပါသည်။ ပြင်ဆင်မှုတိုင်း Movement History တွင် မှတ်တမ်းဝင်ပါမည်။";
-  $("invEditCancel").onclick=()=>modal.classList.remove("show");
-  form.onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(form));try{const {error}=await db.rpc("inventory_update_item",{p_inventory_id:id,p_category:v.category.trim(),p_item_name:v.item_name.trim(),p_sku:v.sku.trim()||null,p_unit:v.unit.trim()||"pcs",p_low_stock_alert:Number(v.low_stock_alert),p_reason:v.reason.trim(),p_stock_qty:Number(v.stock_qty)});if(error)throw error;modal.classList.remove("show");msg("Item အချက်အလက် ပြင်ဆင်ပြီးပါပြီ။","success");await renderInventory();}catch(x){msg(await readableError(x),"error");}};
-  modal.classList.add("show");form.elements.category.focus();
+  $("invEditCancel").onclick=()=>closeInventoryModal();
+  form.onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(form));try{const {error}=await db.rpc("inventory_update_item",{p_inventory_id:id,p_category:v.category.trim(),p_item_name:v.item_name.trim(),p_sku:v.sku.trim()||null,p_unit:v.unit.trim()||"pcs",p_low_stock_alert:Number(v.low_stock_alert),p_reason:v.reason.trim(),p_stock_qty:Number(v.stock_qty)});if(error)throw error;closeInventoryModal();msg("Item အချက်အလက် ပြင်ဆင်ပြီးပါပြီ။","success");await renderInventory();}catch(x){msg(await readableError(x),"error");}};
+  showInventoryModal(modal);form.elements.category.focus();
  };
 }
 function inventoryTable(data,canManage=false){return table(["Category","Item","SKU","Main Store","Unit","Low Stock","Action"],data.map(i=>'<tr><td>'+esc(i.category||"Other")+'</td><td>'+esc(i.item_name)+'</td><td>'+esc(i.sku||"—")+'</td><td><b>'+Number(i.stock_qty||0)+'</b></td><td>'+esc(i.unit||"pcs")+'</td><td>'+(Number(i.stock_qty||0)<=Number(i.low_stock_alert||0)?'<span class="pill bad">LOW</span>':"OK")+'</td><td>'+(canManage?'<button type="button" class="secondary" onclick="window.editInventoryItem(\''+esc(i.id)+'\')">Edit Item</button>':"—")+'</td></tr>').join(""));}
