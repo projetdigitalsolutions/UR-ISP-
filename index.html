@@ -828,7 +828,7 @@ async function renderInventory(){
  const custom=[...new Set(data.map(x=>String(x.category||"").trim()).filter(Boolean))].filter(x=>!cats.includes(x)).sort();
  const catOptions=[...cats,...custom].map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join("")+'<option value="__custom__">+ Custom Category</option>';
  const canManage=state.owner||state.member?.role==="admin"||can("inventory.manage"),canView=canManage||can("inventory.view"),ispId=state.member?.isp_id;
- let fields=[],fieldStock=[],serials=[],moves=[];
+ let fields=[],fieldStock=[],serials=[],moves=[],customerById={};
  if(canView){
   const [mr,nr,sr,ur,vr]=await Promise.all([
    db.from("isp_members").select("id,user_id").eq("isp_id",ispId).eq("role","field").eq("is_active",true),
@@ -841,7 +841,7 @@ async function renderInventory(){
   const names=Object.fromEntries((nr.data||[]).map(x=>[x.user_id,x.display_name||""]));
   fields=(mr.data||[]).map((x,i)=>({id:x.id,name:names[x.user_id]||("Field "+(i+1))}));
   fieldStock=sr.data||[];serials=ur.data||[];moves=vr.data||[];
-  const customerIds=[...new Set(serials.map(x=>x.customer_id).filter(Boolean))];let customerById={};
+  const customerIds=[...new Set(serials.map(x=>x.customer_id).filter(Boolean))];
   if(customerIds.length){const cr=await db.from("customers").select("id,full_name,customer_code").eq("isp_id",ispId).in("id",customerIds);if(cr.error)throw cr.error;customerById=Object.fromEntries((cr.data||[]).map(x=>[x.id,x]));}
  }
  const itemById=Object.fromEntries(data.map(x=>[x.id,x]));
