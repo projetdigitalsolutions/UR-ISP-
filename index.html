@@ -822,6 +822,7 @@ async function renderIntake(){
 }
 
 async function renderInventory(){
+ const oldInventoryModal=$("inventoryFormModal");if(oldInventoryModal)oldInventoryModal.remove();
  const data=await rows("inventory");state.inventory=data;
  const cats=["ONU","Fiber Cable - 1 Core","Fiber Cable - 2 Core","Fiber Cable - 4 Core","Fiber Cable - 6 Core","Fiber Cable - 8 Core","Fiber Cable - 12 Core","Fiber Cable - 24 Core","Fiber Cable - 48 Core","Fiber Cable - 96 Core","Closure","Patchcord - Green-Blue","Patchcord - Blue","Patchcord - Green","Sleeve - L","Sleeve - S","Cable Tie - S","Label Tape","Splitter - 1 to 16","Splitter - 1 to 8","Adapter","Battery - Large","Battery - Small","Cleaner","Electrical Tape","Other"];
  const custom=[...new Set(data.map(x=>String(x.category||"").trim()).filter(Boolean))].filter(x=>!cats.includes(x)).sort();
@@ -890,7 +891,7 @@ async function renderInventory(){
  if(inventoryCards.length){$("inventory").prepend(inventoryTabs);activateInventoryTab(0);}
  $("invSearch").oninput=e=>$("invTable").innerHTML=inventoryTable(data.filter(x=>JSON.stringify(x).toLowerCase().includes(e.target.value.toLowerCase())),canManage);
  $("invExport").onclick=()=>exportXlsx(data,"UR-ISP-Inventory.xlsx");
- if(!canManage){$("inventory").querySelectorAll("form input,form select,form textarea,form button").forEach(el=>el.disabled=true);return;}
+ if(!canManage){$("inventory").querySelectorAll("form input,form select,form textarea,form button").forEach(el=>el.disabled=true);$("inventory").querySelectorAll(".inv-open-form").forEach(el=>el.classList.add("hidden"));return;}
  const cat=$("invCategory"),customInput=$("invCustomCategory");
  cat.onchange=()=>{const yes=cat.value==="__custom__";customInput.classList.toggle("hidden",!yes);customInput.required=yes;if(!yes)customInput.value="";};
  const setMacVisibility=form=>{const sel=form.elements.inventory_id,box=form.querySelector(".inv-mac"),sync=()=>{const yes=String(sel.options[sel.selectedIndex]?.dataset.category||"").toLowerCase()==="onu";box.classList.toggle("hidden",!yes);box.querySelector("textarea").required=yes;};sel.onchange=sync;sync();};
