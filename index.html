@@ -109,19 +109,27 @@ tr:hover td{background:#f9fbfe}
 
 
 
-/* Safe update notice: never reload a working session automatically */
-#appUpdateNotice{display:none;position:sticky;top:56px;z-index:29;margin:0;padding:10px 16px;background:#fff4d6;border-bottom:1px solid #e7c66f;color:#684900;box-shadow:0 2px 8px #0000000d}
-#appUpdateNotice.show{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
-#appUpdateNotice button{padding:7px 12px;font-size:12px}
-#appUpdateNotice .update-copy{font-size:13px}
+/* Mandatory release gate: blocks both login and active portal until upgrade */
+#appUpdateNotice{display:none;position:fixed;inset:0;z-index:100000;background:rgba(12,27,43,.72);align-items:center;justify-content:center;padding:20px}
+#appUpdateNotice.show{display:flex}
+#appUpdateNotice .update-panel{width:min(560px,100%);background:#fff;border-radius:18px;padding:28px 24px;box-shadow:0 24px 80px #0006;text-align:center;color:#19324b}
+#appUpdateNotice .update-title{font-size:22px;font-weight:800;margin:0 0 12px}
+#appUpdateNotice .update-copy{font-size:15px;line-height:1.8;margin:0 0 22px}
+#appUpdateNotice button{width:100%;min-height:52px;padding:12px 16px;font-size:15px;font-weight:800;white-space:normal}
+#appUpdateNotice .update-error{display:none;color:#a12626;font-size:13px;margin-top:12px}
+#appUpdateNotice .update-error.show{display:block}
+body.app-upgrade-required{overflow:hidden}
 </style>
 </head>
 <body>
 <header class="appbar"><div class="appbar-brand-wrap"><img class="ur-logo" src="./Gemini_Generated_Image_6165eb5664e6267e.png" alt="UR ISP"><div class="appbar-brand">UR-ISP PORTAL <span class="appbar-hint">• App</span></div></div><div style="display:flex;gap:8px;align-items:center"><button id="returnOwnerBtn" type="button" class="secondary" hidden>↩ Return to Owner Portal</button><button id="installAppBtn" type="button" hidden>Install App</button></div></header>
-<div id="appUpdateNotice" role="status" aria-live="polite">
- <span class="update-copy">UR ISP Portal ဗားရှင်းအသစ် ရှိနေပါပြီ။ လက်ရှိလုပ်ဆောင်မှုကို အရင်သိမ်းပြီးမှ Update လုပ်ပါ။</span>
- <button id="applyAppUpdate" type="button">သိမ်းပြီး Update လုပ်မယ်</button>
- <button id="laterAppUpdate" type="button" class="secondary">နောက်မှ</button>
+<div id="appUpdateNotice" role="dialog" aria-modal="true" aria-labelledby="appUpdateTitle">
+ <div class="update-panel">
+  <h2 class="update-title" id="appUpdateTitle">UR ISP Portal Version Upgrade</h2>
+  <p class="update-copy">ဗားရှင်းအသစ် ရရှိနေပါပြီ။ လက်ရှိဖြည့်သွင်းထားသော အချက်အလက်များကို အလိုအလျောက် ယာယီသိမ်းဆည်းပေးပါမည်။ Save လုပ်ဆောင်မှုများနှင့် File Upload များ ပြီးဆုံးပြီးမှ အောက်ပါခလုတ်ကို နှိပ်ပါ။ Update ပြီးနောက် ဖြည့်ထားသော Form အချက်အလက်များကို ပြန်လည်ဖော်ပြပေးပါမည်။</p>
+  <button id="applyAppUpdate" type="button">လက်ရှိအသုံးပြုသမျှကို Save လုပ်ပြီး Version Upgrade ပြုလုပ်ပါ</button>
+  <div id="appUpdateError" class="update-error" role="alert"></div>
+ </div>
 </div>
 <div id="loginView" class="login">
   <img class="ur-logo" src="./Gemini_Generated_Image_6165eb5664e6267e.png" alt="UR ISP"><h1>UR-ISP Portal</h1><div class="muted">ISP Operations & Customer Support</div>
@@ -190,30 +198,123 @@ installButton.addEventListener("click",async()=>{
 window.addEventListener("appinstalled",()=>{installButton.hidden=true;});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("Service worker registration failed",error)));}
 
-// Build identifier is embedded so a newly opened app can compare against version.json.
+// Build identifier is embedded and automatically refreshed on every Main release.
 const APP_BUILD_VERSION="20261228-mobile-app-62";
-// Safe application update monitor. It only notifies; it never reloads automatically.
+const UPDATE_DRAFT_KEY="urisp_upgrade_form_draft_v1";
+let appRequestsInFlight=0;
+const nativeAppFetch=window.fetch.bind(window);
+window.fetch=(...args)=>{
+ const requestUrl=typeof args[0]==="string"?args[0]:(args[0]?.url||"");
+ if(String(requestUrl).includes("version.json"))return nativeAppFetch(...args);
+ appRequestsInFlight++;
+ return nativeAppFetch(...args).finally(()=>{appRequestsInFlight=Math.max(0,appRequestsInFlight-1);});
+};
+function upgradeEligibleField(el){
+ const tag=el?.tagName?.toLowerCase(),type=String(el?.type||"").toLowerCase();
+ return !!el&&["input","select","textarea"].includes(tag)&&
+  !["password","file","hidden","submit","button","reset","image"].includes(type)&&
+  !el.disabled&&(el.name||el.id);
+}
+function captureUpgradeDraft(){
+ const forms=[...document.forms].filter(form=>form.id&&form.getClientRects().length);
+ const savedForms=forms.map(form=>{
+  const seen={};
+  const fields=[...form.elements].filter(upgradeEligibleField).map(el=>{
+   const key=el.name||el.id,index=seen[key]||0;seen[key]=index+1;
+   const type=String(el.type||"").toLowerCase();
+   let value;
+   if(type==="checkbox"||type==="radio")value={checked:!!el.checked,value:el.value};
+   else if(el.tagName==="SELECT"&&el.multiple)value=[...el.options].filter(o=>o.selected).map(o=>o.value);
+   else value=el.value;
+   return {key,index,type,value};
+  });
+  return {formId:form.id,fields};
+ }).filter(form=>form.fields.length);
+ const activePage=document.querySelector(".section.active")?.id||null;
+ const draft={createdAt:Date.now(),activePage,scrollY:window.scrollY,forms:savedForms};
+ sessionStorage.setItem(UPDATE_DRAFT_KEY,JSON.stringify(draft));
+}
+function restoreUpgradeDraft(){
+ let raw;
+ try{raw=sessionStorage.getItem(UPDATE_DRAFT_KEY);}catch{return;}
+ if(!raw)return;
+ let draft;
+ try{draft=JSON.parse(raw);}catch{sessionStorage.removeItem(UPDATE_DRAFT_KEY);return;}
+ if(!draft?.createdAt||Date.now()-draft.createdAt>6*60*60*1000){sessionStorage.removeItem(UPDATE_DRAFT_KEY);return;}
+ if(draft.activePage&&!draft.pageRequested&&document.getElementById("appView")&&!document.getElementById("appView").classList.contains("hidden")&&typeof window.go==="function"){
+  draft.pageRequested=true;
+  sessionStorage.setItem(UPDATE_DRAFT_KEY,JSON.stringify(draft));
+  window.go(draft.activePage);
+  return;
+ }
+ let allRestored=true,restoredAny=false;
+ for(const savedForm of (draft.forms||[])){
+  const form=document.getElementById(savedForm.formId);
+  if(!form){allRestored=false;continue;}
+  const seen={};
+  const controls=[...form.elements].filter(upgradeEligibleField);
+  const pendingEvents=[];
+  for(const saved of savedForm.fields){
+   const matches=controls.filter(el=>(el.name||el.id)===saved.key);
+   const el=matches[saved.index];
+   if(!el){allRestored=false;continue;}
+   if(saved.type==="checkbox"||saved.type==="radio")el.checked=!!saved.value?.checked;
+   else if(el.tagName==="SELECT"&&el.multiple){const values=new Set(Array.isArray(saved.value)?saved.value:[]);[...el.options].forEach(o=>o.selected=values.has(o.value));}
+   else el.value=saved.value??"";
+   pendingEvents.push(el);restoredAny=true;
+  }
+  pendingEvents.forEach(el=>{el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));});
+  if(savedForm.fields.length&&pendingEvents.length<savedForm.fields.length)allRestored=false;
+ }
+ if(allRestored){
+  sessionStorage.removeItem(UPDATE_DRAFT_KEY);
+  if(Number.isFinite(draft.scrollY))window.scrollTo(0,draft.scrollY);
+ }
+}
+const upgradeRestoreObserver=new MutationObserver(restoreUpgradeDraft);
+if(document.body)upgradeRestoreObserver.observe(document.body,{childList:true,subtree:true});
+window.addEventListener("load",restoreUpgradeDraft);
+window.setInterval(restoreUpgradeDraft,700);
 (async()=>{
- const currentBuild=APP_BUILD_VERSION;
- let latestBuild=null;
  const notice=document.getElementById("appUpdateNotice");
+ const button=document.getElementById("applyAppUpdate");
+ const errorBox=document.getElementById("appUpdateError");
+ const showRequiredUpgrade=()=>{
+  notice?.classList.add("show");
+  document.body.classList.add("app-upgrade-required");
+  window.setTimeout(()=>button?.focus(),0);
+ };
+ document.addEventListener("keydown",event=>{
+  if(!notice?.classList.contains("show"))return;
+  if(event.key==="Escape"){event.preventDefault();event.stopPropagation();}
+  if(event.key==="Tab"){event.preventDefault();button?.focus();}
+ },true);
  const fetchBuild=async()=>{
   try{
-   const response=await fetch("./version.json?check="+Date.now(),{cache:"no-store",headers:{"Cache-Control":"no-cache"}});
+   const response=await nativeAppFetch("./version.json?check="+Date.now(),{cache:"no-store",headers:{"Cache-Control":"no-cache"}});
    if(!response.ok)return;
    const data=await response.json();
-   if(!data?.version)return;
-   if(data.version!==currentBuild){
-    latestBuild=data.version;
-    notice?.classList.add("show");
-   }
+   if(data?.version&&data.version!==APP_BUILD_VERSION)showRequiredUpgrade();
   }catch(error){console.warn("App version check unavailable",error);}
  };
- document.getElementById("applyAppUpdate")?.addEventListener("click",async()=>{
-  if(!confirm("လက်ရှိ Form / Ticket / Payment လုပ်ဆောင်မှုများကို Save လုပ်ပြီးပြီလား? Save မလုပ်ရသေးပါက Cancel နှိပ်ပါ။ Save ပြီးမှ OK နှိပ်၍ Update လုပ်ပါ။"))return;
-  const button=document.getElementById("applyAppUpdate");
-  if(button){button.disabled=true;button.textContent="Update လုပ်နေသည်...";}
+ const waitForAppRequests=async()=>{
+  const started=Date.now();let idleSince=0;
+  while(Date.now()-started<30000){
+   if(appRequestsInFlight===0){if(!idleSince)idleSince=Date.now();if(Date.now()-idleSince>=1200)return true;}
+   else idleSince=0;
+   await new Promise(resolve=>setTimeout(resolve,200));
+  }
+  return false;
+ };
+ button?.addEventListener("click",async()=>{
+  if(button.disabled)return;
+  button.disabled=true;
+  button.textContent="အချက်အလက်များ Save လုပ်ပြီး Version Upgrade ပြုလုပ်နေပါသည်...";
+  if(errorBox){errorBox.textContent="";errorBox.classList.remove("show");}
   try{
+   captureUpgradeDraft();
+   const idle=await waitForAppRequests();
+   if(!idle)throw new Error("လက်ရှိ Save / Upload လုပ်ဆောင်မှု မပြီးသေးပါ။ လုပ်ဆောင်မှု ပြီးဆုံးပြီးနောက် ဒီခလုတ်ကို ထပ်နှိပ်ပါ။");
    if("serviceWorker" in navigator){
     const registrations=await navigator.serviceWorker.getRegistrations();
     await Promise.all(registrations.map(registration=>registration.unregister()));
@@ -222,12 +323,15 @@ const APP_BUILD_VERSION="20261228-mobile-app-62";
     const keys=await caches.keys();
     await Promise.all(keys.map(key=>caches.delete(key)));
    }
-  }catch(error){console.warn("App cache cleanup:",error);}
-  const url=new URL("./",location.href);
-  url.searchParams.set("app_update",String(Date.now()));
-  location.replace(url.toString());
+   const url=new URL("./",location.href);
+   url.searchParams.set("app_update",String(Date.now()));
+   location.replace(url.toString());
+  }catch(error){
+   button.disabled=false;
+   button.textContent="လက်ရှိအသုံးပြုသမျှကို Save လုပ်ပြီး Version Upgrade ပြုလုပ်ပါ";
+   if(errorBox){errorBox.textContent=error.message||String(error);errorBox.classList.add("show");}
+  }
  });
- document.getElementById("laterAppUpdate")?.addEventListener("click",()=>notice?.classList.remove("show"));
  await fetchBuild();
  window.setInterval(fetchBuild,60000);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)fetchBuild();});
