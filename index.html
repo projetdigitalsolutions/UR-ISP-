@@ -717,13 +717,15 @@ async function renderInventory(){
    db.from("isp_members").select("id,user_id").eq("isp_id",ispId).eq("role","field").eq("is_active",true),
    db.rpc("get_isp_field_staff_display_names",{p_isp_id:ispId}),
    db.rpc("admin_inventory_field_stock",{p_isp_id:ispId}),
-   db.from("inventory_serials").select("inventory_id,mac_address,status,field_member_id").eq("isp_id",ispId).order("created_at",{ascending:false}).limit(250),
+   db.from("inventory_serials").select("inventory_id,mac_address,status,field_member_id,customer_id,ticket_id").eq("isp_id",ispId).order("created_at",{ascending:false}).limit(250),
    db.from("inventory_movements").select("inventory_id,movement_type,quantity,field_member_id,from_location,to_location,reason,note,created_at").eq("isp_id",ispId).order("created_at",{ascending:false}).limit(100)
   ]);
   [mr,nr,sr,ur,vr].forEach(x=>{if(x.error)throw x.error;});
   const names=Object.fromEntries((nr.data||[]).map(x=>[x.user_id,x.display_name||""]));
   fields=(mr.data||[]).map((x,i)=>({id:x.id,name:names[x.user_id]||("Field "+(i+1))}));
   fieldStock=sr.data||[];serials=ur.data||[];moves=vr.data||[];
+  const customerIds=[...new Set(serials.map(x=>x.customer_id).filter(Boolean))];let customerById={};
+  if(customerIds.length){const cr=await db.from("customers").select("id,full_name,customer_code").eq("isp_id",ispId).in("id",customerIds);if(cr.error)throw cr.error;customerById=Object.fromEntries((cr.data||[]).map(x=>[x.id,x]));}
  }
  const itemById=Object.fromEntries(data.map(x=>[x.id,x]));
  const items=data.map(x=>'<option value="'+esc(x.id)+'" data-category="'+esc(x.category||"")+'">'+esc(x.item_name)+' · '+esc(x.category||"Other")+' · '+Number(x.stock_qty||0)+'</option>').join("");
@@ -742,7 +744,7 @@ async function renderInventory(){
  '<div class="card"><h3>Admin Stock Correction · မှားထည့်ထားသော Stock ပြင်ရန်</h3><form id="invAdjust" class="formgrid"><div><label>Item</label><select name="inventory_id" required>'+items+'</select></div><div><label>မှန်ကန်သော လက်ကျန်</label><input name="quantity" type="number" min="0" required></div><div style="grid-column:1/-1"><label>ပြင်ဆင်ရသည့်အကြောင်း</label><input name="reason" required minlength="3"></div><div><button class="secondary">Save Correction</button></div></form><p class="small muted">ONU ကို MAC/Serial စာရင်းမှတစ်ဆင့်သာ ပြင်ဆင်နိုင်ပါသည်။</p></div>'+
  '<div class="card"><h3>Add Inventory Item</h3><form id="invForm" class="formgrid"><div><label>Category</label><select name="category" id="invCategory" required>'+catOptions+'</select><input name="custom_category" id="invCustomCategory" class="hidden" placeholder="Custom Category"></div><div><label>Item Name</label><input name="item_name" required></div><div><label>SKU</label><input name="sku"></div><div><label>Unit</label><input name="unit" value="pcs"></div><div><label>Low Stock Alert</label><input name="low_stock_alert" type="number" min="0" value="10"></div><div><button>Save Item (Stock = 0)</button></div></form></div>':'')+
  (canManage?'<div class="card"><h3>Field Stock · Field တစ်ဦးချင်းစီ</h3>'+table(["Field","Category","Item","Balance","Unit"],fieldStock.map(x=>'<tr><td>'+esc(x.field_name)+'</td><td>'+esc(x.category||"")+'</td><td>'+esc(x.item_name)+'</td><td><b>'+Number(x.quantity||0)+'</b></td><td>'+esc(x.unit||"")+'</td></tr>').join(""))+'</div>':'')+
- (canManage?'<div class="card"><h3>ONU MAC / Serial Register</h3>'+table(["ONU Item","MAC / Serial","Status","Field"],serials.map(x=>'<tr><td>'+esc(itemById[x.inventory_id]?.item_name||"ONU")+'</td><td><b>'+esc(x.mac_address)+'</b></td><td>'+esc(x.status)+'</td><td>'+esc(fields.find(y=>y.id===x.field_member_id)?.name||"—")+'</td></tr>').join(""))+'</div>'+
+ (canManage?'<div class="card"><h3>ONU MAC / Serial Register</h3>'+table(["ONU Item","MAC / Serial","Status","Field","Customer","Ticket"],serials.map(x=>'<tr><td>'+esc(itemById[x.inventory_id]?.item_name||"ONU")+'</td><td><b>'+esc(x.mac_address)+'</b></td><td>'+esc(x.status)+'</td><td>'+esc(fields.find(y=>y.id===x.field_member_id)?.name||"—")+'</td><td>'+esc(customerById[x.customer_id]?.full_name||customerById[x.customer_id]?.customer_code||"—")+'</td><td>'+esc(x.ticket_id||"—")+'</td></tr>').join(""))+'</div>'+
  '<div class="card"><h3>Stock Movement History · နောက်ဆုံး 100 ခု</h3>'+table(["Date","Action","Item","Qty","From","To","Reason"],moves.map(x=>'<tr><td>'+new Date(x.created_at).toLocaleString("en-GB",{timeZone:"Asia/Yangon"})+'</td><td>'+esc(x.movement_type)+'</td><td>'+esc(itemById[x.inventory_id]?.item_name||"")+'</td><td>'+Number(x.quantity||0)+'</td><td>'+esc(x.from_location||"—")+'</td><td>'+esc(x.to_location||"—")+'</td><td>'+esc(x.reason||x.note||"")+'</td></tr>').join(""))+'</div>':'');
  $("invSearch").oninput=e=>$("invTable").innerHTML=inventoryTable(data.filter(x=>JSON.stringify(x).toLowerCase().includes(e.target.value.toLowerCase())),canManage);
  $("invExport").onclick=()=>exportXlsx(data,"UR-ISP-Inventory.xlsx");
