@@ -149,7 +149,7 @@ begin
     coalesce(case when lower(coalesce(m.role,''))='intake' then u.email end, t.intake_email)::text
   from public.finance_invoices fi
   left join public.isp_members m
-    on m.user_id=fi.created_by and m.isp_id=fi.isp_id and m.is_active=true
+    on m.user_id=fi.created_by and m.isp_id=fi.isp_id
   left join auth.users u on u.id=fi.created_by
   left join public.tickets t on t.id=fi.source_ticket_id and t.isp_id=fi.isp_id
   where fi.isp_id=p_isp_id
