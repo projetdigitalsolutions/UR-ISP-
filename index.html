@@ -129,9 +129,9 @@ body.app-upgrade-required{overflow:hidden}
 <header class="appbar"><div class="appbar-brand-wrap"><img class="ur-logo" src="./Gemini_Generated_Image_6165eb5664e6267e.png" alt="UR ISP"><div class="appbar-brand">UR-ISP PORTAL <span class="appbar-hint">• App</span></div></div><div style="display:flex;gap:8px;align-items:center"><button id="returnOwnerBtn" type="button" class="secondary" hidden>↩ Return to Owner Portal</button><button id="installAppBtn" type="button" hidden>Install App</button></div></header>
 <div id="appUpdateNotice" role="dialog" aria-modal="true" aria-labelledby="appUpdateTitle">
  <div class="update-panel">
-  <h2 class="update-title" id="appUpdateTitle">UR ISP Portal Version Upgrade</h2>
+  <h2 class="update-title" id="appUpdateTitle">UR ISP Portal Version Update</h2>
   <p class="update-copy">ဗားရှင်းအသစ် ရရှိနေပါပြီ။ လက်ရှိဖြည့်သွင်းထားသော အချက်အလက်များကို အလိုအလျောက် ယာယီသိမ်းဆည်းပေးပါမည်။ Save လုပ်ဆောင်မှုများနှင့် File Upload များ ပြီးဆုံးပြီးမှ အောက်ပါခလုတ်ကို နှိပ်ပါ။ Update ပြီးနောက် ဖြည့်ထားသော Form အချက်အလက်များကို ပြန်လည်ဖော်ပြပေးပါမည်။</p>
-  <button id="applyAppUpdate" type="button">လက်ရှိအသုံးပြုသမျှကို Save လုပ်ပြီး Version Upgrade ပြုလုပ်ပါ</button>
+  <button id="applyAppUpdate" type="button">လက်ရှိအသုံးပြုသမျှကို Save လုပ်ပြီး Version Update ပြုလုပ်ပါ</button>
   <div id="appUpdateError" class="update-error" role="alert"></div>
  </div>
 </div>
@@ -315,7 +315,7 @@ window.setInterval(restoreUpgradeDraft,700);
  button?.addEventListener("click",async()=>{
   if(button.disabled)return;
   button.disabled=true;
-  button.textContent="အချက်အလက်များ Save လုပ်ပြီး Version Upgrade ပြုလုပ်နေပါသည်...";
+  button.textContent="အချက်အလက်များ Save လုပ်ပြီး Version Update ပြုလုပ်နေပါသည်...";
   if(errorBox){errorBox.textContent="";errorBox.classList.remove("show");}
   try{
    captureUpgradeDraft();
@@ -334,7 +334,7 @@ window.setInterval(restoreUpgradeDraft,700);
    location.replace(url.toString());
   }catch(error){
    button.disabled=false;
-   button.textContent="လက်ရှိအသုံးပြုသမျှကို Save လုပ်ပြီး Version Upgrade ပြုလုပ်ပါ";
+   button.textContent="လက်ရှိအသုံးပြုသမျှကို Save လုပ်ပြီး Version Update ပြုလုပ်ပါ";
    if(errorBox){errorBox.textContent=error.message||String(error);errorBox.classList.add("show");}
   }
  });
