@@ -910,6 +910,7 @@ async function renderInventory(){
   const isOnu=String(item?.category||"").toLowerCase()==="onu";
   if(isOnu){
    const ids=serials.filter(x=>x.inventory_id===itemId&&x.field_member_id===fieldId&&x.status==="FIELD_STOCK").map(x=>x.mac_address);
+   returnQty.max=String(Math.min(balance,ids.length));if(Number(returnQty.value||0)>Math.min(balance,ids.length))returnQty.value=String(Math.min(balance,ids.length));if(ids.length<1)returnQty.disabled=true;
    const area=returnMacBox.querySelector("textarea");area.required=true;area.placeholder=ids.length?ids.join("\n"):"ဒီ Field ထံ ONU Detail မရှိပါ";
    returnBalance.textContent+=ids.length?(" · ရှိသော ONU ID: "+ids.join(", ")):" · ONU Detail မရှိပါ။ ပြန်အပ်၍မရပါ။";
    if(!ids.length)returnQty.disabled=true;
