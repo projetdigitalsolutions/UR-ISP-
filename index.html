@@ -247,7 +247,7 @@ function restoreUpgradeDraft(){
   window.go(draft.activePage);
   return;
  }
- let allRestored=true,restoredAny=false;
+ let allRestored=true;
  for(const savedForm of (draft.forms||[])){
   const form=document.getElementById(savedForm.formId);
   if(!form){allRestored=false;continue;}
@@ -258,10 +258,12 @@ function restoreUpgradeDraft(){
    const matches=controls.filter(el=>(el.name||el.id)===saved.key);
    const el=matches[saved.index];
    if(!el){allRestored=false;continue;}
+   if(el.dataset.urispUpgradeRestored==="1")continue;
    if(saved.type==="checkbox"||saved.type==="radio")el.checked=!!saved.value?.checked;
    else if(el.tagName==="SELECT"&&el.multiple){const values=new Set(Array.isArray(saved.value)?saved.value:[]);[...el.options].forEach(o=>o.selected=values.has(o.value));}
    else el.value=saved.value??"";
-   pendingEvents.push(el);restoredAny=true;
+   el.dataset.urispUpgradeRestored="1";
+   pendingEvents.push(el);
   }
   pendingEvents.forEach(el=>{el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));});
   if(savedForm.fields.length&&pendingEvents.length<savedForm.fields.length)allRestored=false;
