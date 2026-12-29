@@ -122,3 +122,45 @@ begin
  return jsonb_build_object('paid_amount',v_paid,'balance',greatest(0,v.total-v_paid),'status',case when v_paid>=v.total then 'PAID' else 'PARTIAL' end);
 end
 $function$;
+
+
+-- Return only Intake email attribution for invoices in the caller's own ISP.
+create or replace function public.get_isp_invoice_intake_emails(p_isp_id text)
+returns table(invoice_kind text, invoice_id uuid, intake_email text)
+language plpgsql
+security definer
+set search_path = public, private, pg_temp
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required';
+  end if;
+  if not (
+    private.is_platform_owner()
+    or private.has_isp_role(p_isp_id,array['admin']::text[])
+    or private.has_permission(p_isp_id,'finance.view'::text)
+    or private.has_permission(p_isp_id,'finance.manage'::text)
+  ) then
+    raise exception 'Not authorized';
+  end if;
+
+  return query
+  select 'SUBSCRIPTION'::text, fi.id,
+    coalesce(case when lower(coalesce(m.role,''))='intake' then u.email end, t.intake_email)::text
+  from public.finance_invoices fi
+  left join public.isp_members m
+    on m.user_id=fi.created_by and m.isp_id=fi.isp_id and m.is_active=true
+  left join auth.users u on u.id=fi.created_by
+  left join public.tickets t on t.id=fi.source_ticket_id and t.isp_id=fi.isp_id
+  where fi.isp_id=p_isp_id
+
+  union all
+
+  select 'SERVICE'::text, si.id, t.intake_email::text
+  from public.service_invoices si
+  left join public.tickets t on t.id=si.ticket_id and t.isp_id=si.isp_id
+  where si.isp_id=p_isp_id;
+end;
+$$;
+revoke all on function public.get_isp_invoice_intake_emails(text) from public, anon;
+grant execute on function public.get_isp_invoice_intake_emails(text) to authenticated;
