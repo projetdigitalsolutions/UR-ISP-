@@ -25,6 +25,17 @@ begin
   if p_permission like 'finance.%' and not private.has_plan_feature(p_isp_id,'finance') then return false; end if;
 
   if p_permission in ('inventory.view','inventory.manage') then
+    if p_permission='inventory.view' then
+      select sp.is_allowed into v_inventory_override
+      from public.isp_members m
+      join public.staff_permissions sp on sp.member_id=m.id
+      where m.user_id=(select auth.uid())
+        and m.isp_id=p_isp_id
+        and m.is_active
+        and sp.permission_key='inventory.manage'
+      limit 1;
+      if found and coalesce(v_inventory_override,false) then return true; end if;
+    end if;
     select sp.is_allowed into v_inventory_override
     from public.isp_members m
     join public.staff_permissions sp on sp.member_id=m.id
