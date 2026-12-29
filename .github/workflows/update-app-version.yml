@@ -19,37 +19,52 @@ jobs:
   publish-version:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout main
+      - name: Checkout latest main
         uses: actions/checkout@v4
         with:
           ref: main
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Publish build identifier
+      - name: Publish a unique build identifier
+        env:
+          BUILD_SHA: ${{ github.sha }}
         run: |
           python - <<'PY'
-          import json, re
+          import json, os, re
           from datetime import datetime, timezone
+
+          build_sha = os.environ["BUILD_SHA"]
+          version = "build-" + build_sha[:12]
+
           with open("index.html", encoding="utf-8") as source:
               html = source.read()
-          match = re.search(r'const APP_BUILD_VERSION="([^"]+)";', html)
-          if not match:
-              raise SystemExit("APP_BUILD_VERSION was not found in index.html")
-          version = {
-              "version": match.group(1),
+          updated_html, count = re.subn(
+              r'const APP_BUILD_VERSION="[^"]+";',
+              f'const APP_BUILD_VERSION="{version}";',
+              html,
+              count=1
+          )
+          if count != 1:
+              raise SystemExit("APP_BUILD_VERSION was not found exactly once in index.html")
+          with open("index.html", "w", encoding="utf-8") as target:
+              target.write(updated_html)
+
+          metadata = {
+              "version": version,
               "updated_at": datetime.now(timezone.utc).isoformat()
           }
-          with open("version.json", "w", encoding="utf-8") as f:
-              json.dump(version, f, ensure_ascii=False, indent=2)
+          with open("version.json", "w", encoding="utf-8") as target:
+              json.dump(metadata, target, ensure_ascii=False, indent=2)
+              target.write("\n")
           PY
 
-      - name: Commit version metadata
+      - name: Commit build identifier and version metadata
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add version.json
+          git add index.html version.json
           if git diff --cached --quiet; then
-            echo "Version metadata is already current."
+            echo "Build identifier is already current."
             exit 0
           fi
           git commit -m "chore: publish app version [skip ci]"
