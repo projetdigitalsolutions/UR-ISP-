@@ -454,7 +454,7 @@ async function loadSession(){
   const defaults={intake:["customers.view","tickets.view","tickets.create","tickets.update","inventory.view","service_invoices.view","service_invoices.manage"],field:["tickets.view","tickets.update"]};
   const basePermissions=Object.fromEntries((defaults[state.member.role]||[]).map(k=>[k,true]));
   const inventoryOverrides=Object.fromEntries((perms||[]).filter(p=>["inventory.view","inventory.manage"].includes(p.permission_key)).map(p=>[p.permission_key,p.is_allowed]));
-  state.permissions=state.entitlements.custom_permissions?{...basePermissions,...savedPermissions}:{...basePermissions,...inventoryOverrides};
+  state.permissions=state.entitlements.custom_permissions?savedPermissions:{...basePermissions,...inventoryOverrides};
   if(!activePlan())msg("Subscription ကို Platform Owner မှ ပိတ်ထားခြင်း သို့မဟုတ် သက်တမ်းကုန်နေပါသည်။ Admin ကို ဆက်သွယ်ပါ။","error");
  } else {state.member=null;state.client=null;}
  $("loginView").classList.add("hidden");$("appView").classList.remove("hidden");
