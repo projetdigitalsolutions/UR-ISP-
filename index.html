@@ -109,9 +109,9 @@ tr:hover td{background:#f9fbfe}
 
 
 
-/* Inventory subtabs stay in one horizontal row and can be scrolled on narrow screens. */
-.inv-subtabs{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;white-space:nowrap;gap:7px;padding:4px 2px 12px;margin-bottom:10px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
-.inv-subtabs button{flex:0 0 auto;white-space:nowrap;min-width:max-content}
+/* Inventory sections wrap naturally; no horizontal scrolling tabs. */
+.inv-subtabs{display:flex;flex-wrap:wrap;overflow:visible;gap:8px;padding:4px 2px 12px;margin-bottom:10px}
+.inv-subtabs button{flex:1 1 170px;white-space:normal;min-width:0;text-align:left}
 .inv-subtabs button.active{background:var(--brand);color:#fff}
 /* Mandatory release gate: blocks both login and active portal until upgrade */
 #appUpdateNotice{display:none;position:fixed;inset:0;z-index:100000;background:rgba(12,27,43,.72);align-items:center;justify-content:center;padding:20px}
