@@ -203,7 +203,7 @@ window.addEventListener("appinstalled",()=>{installButton.hidden=true;});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("Service worker registration failed",error)));}
 
 // Build identifier is embedded and automatically refreshed on every Main release.
-const APP_BUILD_VERSION="build-a51b4f5a0eef";
+const APP_BUILD_VERSION="build-a9035b498b42";
 const UPDATE_DRAFT_KEY="urisp_upgrade_form_draft_v1";
 let appRequestsInFlight=0;
 const nativeAppFetch=window.fetch.bind(window);
