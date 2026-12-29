@@ -1051,7 +1051,7 @@ async function renderField(){
    '<form id="fieldReportForm" class="formgrid">'+fields+
    '<div style="grid-column:1/-1"><label>'+(isComplaint?'Photo Upload':'Photo Proof')+' (JPG / PNG / WEBP, max 8MB)</label><input name="photo" type="file" accept="image/*"></div>'+
    '<div class="card" style="grid-column:1/-1;margin:0"><h4>လက်ရှိ Field Stock လက်ကျန်</h4><div class="small muted">အောက်ပါစာရင်းသည် သင့် Account ထံ အမှန်တကယ် အပ်နှံထားသော လက်ကျန်ဖြစ်သည်။ Pending Report အတွက် ကြိုတင်ထားသော ပစ္စည်းများကို Available မှ နုတ်ပြထားသည်။</div>'+table(["ပစ္စည်း","အမျိုးအစား","လက်ကျန်","အသုံးပြုနိုင်"],(myStockSummary||[]).map(x=>'<tr><td>'+esc(x.item_name)+'</td><td>'+esc(x.category||"")+'</td><td><b>'+Number(x.balance_qty||0)+' '+esc(x.unit||"")+'</b></td><td>'+Number(x.available_qty||0)+' '+esc(x.unit||"")+'</td></tr>').join(""))+'<h4>ONU Device များ · Device ID ဖြင့် သုံးစွဲရန်</h4>'+table(["ONU","MAC / Device ID","အခြေအနေ"],(myOnuSerials||[]).map(x=>'<tr><td>'+esc(x.item_name)+'</td><td><b>'+esc(x.mac_address)+'</b></td><td>'+esc(x.status)+'</td></tr>').join(""))+'</div>'+
-   '<div style="grid-column:1/-1"><h4>Used Materials · Field Stock</h4><div class="small muted">တကယ်အသုံးပြုခဲ့သော Non-ONU ပစ္စည်းများကို + Add Material မှ ရွေးပြီး အရေအတွက်ထည့်ပါ။ ရွေးချယ်စရာတွင် ပစ္စည်းတစ်ခုစီ၏ လက်ကျန်ကို ပြထားပါသည်။ ONU ကို အပေါ်ရှိ ONU Device စာရင်းမှ Device ID ဖြင့် သီးခြားရွေးချယ်/အတည်ပြုပါမည်။ Admin Approve လုပ်သည့်အခါ သက်ဆိုင်ရာ Field Stock မှ အလိုအလျောက် လျှော့ပါမည်။ Stock မသုံးခဲ့ပါကသာ No stock materials used ကို ရွေးပါ။</div><label class="inline"><input name="no_materials" type="checkbox" value="yes" style="width:auto"> No stock materials used (Stock မသုံးခဲ့ပါ)</label><div id="materials"></div><button type="button" class="secondary" id="addMaterial">+ Add Material</button></div>'+
+   '<div style="grid-column:1/-1"><h4>Used Materials · Field Stock</h4><div class="small muted">ONU အသုံးပြုပါက အောက်တွင် Device ID ရွေးပါ။ ရွေးထားသော MAC ကို ONT Serial / MAC အကွက်ထဲ အလိုအလျောက် ဖြည့်ပြီး Admin Approve လုပ်သည့်အခါ ONU Stock ကို လျှော့ပါမည်။ အခြားပစ္စည်းများကို + Add Material ဖြင့် ထည့်ပါ။ မှားထည့်မိပါက တစ်ခုချင်းစီကို × ဖြင့် ဖယ်ရှားနိုင်ပါသည်။</div><div style="margin:8px 0"><label>ONU Device (ရှိပါက)</label><select id="reportOnuDevice"><option value="">ONU မသုံးပါ / မရွေးရသေးပါ</option>'+ (myOnuSerials||[]).filter(x=>String(x.status||"").toUpperCase()==="FIELD_STOCK").map(x=>'<option value="'+esc(x.mac_address)+'">'+esc(x.item_name)+' · '+esc(x.mac_address)+'</option>').join("")+'</select></div><label class="inline"><input name="no_materials" type="checkbox" value="yes" style="width:auto"> No stock materials used (Stock မသုံးခဲ့ပါ)</label><div id="materials"></div><button type="button" class="secondary" id="addMaterial">+ Add Material</button></div>'+
    '<div style="grid-column:1/-1"><button>'+(isComplaint?'Complain Report တင်မည်':'Submit Completion Report')+'</button></div></form>';
   const form=$("fieldReportForm");
   const installIdMode=form.elements.install_user_id_mode;
@@ -1069,14 +1069,17 @@ async function renderField(){
   const addMaterial=()=>{
    const available=(inv||[]).filter(x=>Number(x.available_qty||0)>0&&String(x.category||"").toLowerCase()!=="onu");if(!available.length){msg("သင့် Field Stock ထဲတွင် အသုံးပြုနိုင်သော ပစ္စည်းမရှိပါ။ Admin ထံမှ Stock ထုတ်ယူပါ။","error");return;}
    const d=document.createElement("div");d.className="formgrid material-row";
-   d.innerHTML='<div><label>Material</label><select class="mat-id">'+available.map(x=>'<option value="'+esc(x.id)+'" data-max="'+Number(x.available_qty||0)+'">'+esc(x.item_name)+' · လက်ကျန် '+Number(x.available_qty||0)+'</option>').join("")+'</select></div><div><label>Qty Used</label><input class="mat-qty" type="number" min="1" max="'+Number(available[0].available_qty||1)+'" step="1" value="1"></div>';
-   const sel=d.querySelector(".mat-id"),qty=d.querySelector(".mat-qty");sel.onchange=()=>{const max=Number(sel.options[sel.selectedIndex].dataset.max||0);qty.max=String(max);qty.value=String(Math.min(Number(qty.value||1),max));};$("materials").appendChild(d);form.elements.no_materials.checked=false;
+   d.innerHTML='<div><label>Material</label><select class="mat-id">'+available.map(x=>'<option value="'+esc(x.id)+'" data-max="'+Number(x.available_qty||0)+'">'+esc(x.item_name)+' · လက်ကျန် '+Number(x.available_qty||0)+'</option>').join("")+'</select></div><div><label>Qty Used</label><input class="mat-qty" type="number" min="1" max="'+Number(available[0].available_qty||1)+'" step="1" value="1"></div><div style="grid-column:1/-1;display:flex;justify-content:flex-end"><button type="button" class="danger secondary remove-material" aria-label="Remove material">× ဖယ်ရှားရန်</button></div>';
+   const sel=d.querySelector(".mat-id"),qty=d.querySelector(".mat-qty");sel.onchange=()=>{const max=Number(sel.options[sel.selectedIndex].dataset.max||0);qty.max=String(max);qty.value=String(Math.min(Number(qty.value||1),max));};d.querySelector(".remove-material").onclick=()=>d.remove();$("materials").appendChild(d);form.elements.no_materials.checked=false;
   };
   $("addMaterial").onclick=addMaterial;
+  const onuDeviceSelect=$("reportOnuDevice"),ontMacInput=form.elements.ont_sn_mac;
+  if(onuDeviceSelect&&ontMacInput){onuDeviceSelect.onchange=()=>{const selected=onuDeviceSelect.value;ontMacInput.value=selected||"";if(selected)form.elements.no_materials.checked=false;};}
   form.onsubmit=async e=>{
    e.preventDefault();
    try{
     const f=Object.fromEntries(new FormData(e.target));
+    if(onuDeviceSelect?.value)f.ont_sn_mac=onuDeviceSelect.value;
     const materialRows=[...document.querySelectorAll("#materials .material-row")];
     const complaintCauses=[...e.target.querySelectorAll('input[name="complaint_causes"]:checked')].map(x=>x.value);
     const complaintUsed=[...e.target.querySelectorAll('input[name="complaint_used_materials"]:checked')].map(x=>x.value);
@@ -1085,7 +1088,7 @@ async function renderField(){
     if(isComplaint&&complaintUsed.includes("မရှိပါ")&&complaintUsed.length>1)throw new Error("မရှိပါ ကို ရွေးထားလျှင် အခြားပစ္စည်းများကို ဖြုတ်ပေးပါ။");
     const noMaterials=e.target.elements.no_materials.checked;
     const materials=noMaterials?[]:materialRows.map(r=>({inventory_id:r.querySelector(".mat-id").value,qty:Number(r.querySelector(".mat-qty").value)}));
-    const onuAutoConsumed=(isInstall||isOnuError||(isRelocation&&String(f.ont_sn_mac||"").trim()!==""));
+    const onuAutoConsumed=!!String(f.ont_sn_mac||"").trim()&&(!!onuDeviceSelect?.value||isInstall||isOnuError||isRelocation);
     if(noMaterials&&materials.length)throw new Error("No stock materials used ကို ရွေးထားလျှင် Material စာရင်းကို ဖယ်ရှားပါ။");
     if(!noMaterials&&!materials.length&&!onuAutoConsumed)throw new Error("Stock အသုံးပြုခဲ့ပါက + Add Material မှ ပစ္စည်းနှင့် အရေအတွက်ရွေးပါ။ Stock မသုံးခဲ့ပါက No stock materials used ကို ရွေးပါ။");
     let photoPath="";const photo=e.target.elements.photo.files[0],photoUpload=photo?await prepareUploadFile(photo,["image/jpeg","image/png","image/webp"],8*1024*1024,"Photo"):null;
