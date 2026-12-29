@@ -4,9 +4,6 @@ on:
   push:
     branches:
       - main
-    paths-ignore:
-      - "index.html"
-      - "version.json"
 
 permissions:
   contents: write
@@ -17,6 +14,7 @@ concurrency:
 
 jobs:
   publish-version:
+    if: ${{ !contains(github.event.head_commit.message, 'chore: publish mandatory portal upgrade version') }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout latest Main
