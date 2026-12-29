@@ -240,7 +240,18 @@ Deno.serve(async (req) => {
         field: ["tickets.view","tickets.update"],
       };
       const selectedPermissions = requestedPermissions ?? defaults[role];
-      const grants = selectedPermissions.map(permission_key => ({ member_id: member.id, permission_key, is_allowed: true }));
+      const inventoryPermissions = body.inventory_permissions && typeof body.inventory_permissions === "object"
+        ? body.inventory_permissions as Record<string, unknown>
+        : { view: role === "intake", edit: false };
+      if (typeof inventoryPermissions.view !== "boolean" || typeof inventoryPermissions.edit !== "boolean")
+        return reply({ error: "Inventory View and Edit permissions must be true or false" }, 400);
+      const grants = selectedPermissions
+        .filter((permission_key) => permission_key !== "inventory.view" && permission_key !== "inventory.manage")
+        .map(permission_key => ({ member_id: member.id, permission_key, is_allowed: true }));
+      grants.push(
+        { member_id: member.id, permission_key: "inventory.view", is_allowed: inventoryPermissions.view },
+        { member_id: member.id, permission_key: "inventory.manage", is_allowed: inventoryPermissions.edit },
+      );
       const { error: permErr } = await adminClient.from("staff_permissions").insert(grants);
       if (permErr) {
         await adminClient.auth.admin.deleteUser(uid);
