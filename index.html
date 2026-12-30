@@ -1211,19 +1211,25 @@ async function renderField(){
     const f=Object.fromEntries(new FormData(e.target));
     if(onuDeviceSelect?.value)f.ont_sn_mac=onuDeviceSelect.value;
     const materialRows=[...document.querySelectorAll("#materials .material-row")];
-    const complaintCauses=[...e.target.querySelectorAll('input[name="complaint_causes"]:checked')].map(x=>x.value);
-    const complaintUsed=[...e.target.querySelectorAll('input[name="complaint_used_materials"]:checked')].map(x=>x.value);
+    const complaintCauseRaw=[...e.target.querySelectorAll('input[name="complaint_causes"]:checked')].map(x=>x.value);
+    const complaintUsedRaw=[...e.target.querySelectorAll('input[name="complaint_used_materials"]:checked')].map(x=>x.value);
+    const complaintCauses=complaintCauseRaw.map(x=>x==="Other"?"Other: "+String(f.complaint_cause_other||"").trim():x);
+    const complaintUsed=complaintUsedRaw.map(x=>x==="Other"?"Other: "+String(f.complaint_material_other||"").trim():x);
     if(isComplaint&&!complaintCauses.length)throw new Error("Complain အကြောင်းရင်း အနည်းဆုံးတစ်ခု ရွေးပါ။");
-    if(isComplaint&&!complaintUsed.length)throw new Error("အသုံးပြုခဲ့ရသော ပစ္စည်းများ အနည်းဆုံးတစ်ခု ရွေးပါ။");
-    if(isComplaint&&complaintUsed.includes("မရှိပါ")&&complaintUsed.length>1)throw new Error("မရှိပါ ကို ရွေးထားလျှင် အခြားပစ္စည်းများကို ဖြုတ်ပေးပါ။");
-    const noMaterials=e.target.elements.no_materials.checked;
+    if(isComplaint&&complaintCauseRaw.includes("Other")&&!String(f.complaint_cause_other||"").trim())throw new Error("Other Complain အကြောင်းရင်းကို ရိုက်ထည့်ပါ။");
+    if(isComplaint&&!complaintUsedRaw.length)throw new Error("အသုံးပြုခဲ့ရသော ပစ္စည်းများ အနည်းဆုံးတစ်ခု ရွေးပါ။");
+    if(isComplaint&&complaintUsedRaw.includes("Other")&&!String(f.complaint_material_other||"").trim())throw new Error("Other အသုံးပြုခဲ့သောပစ္စည်းအမည်ကို ရိုက်ထည့်ပါ။");
+    if(isComplaint&&complaintMissingMaterials.length)throw new Error("Field Stock တွင် မရှိသောပစ္စည်း: "+complaintMissingMaterials.join(", ")+". Admin ထံမှ Stock ထုတ်ယူပြီးမှ Report တင်ပါ။");
+    if(isComplaint&&complaintUsedRaw.includes("ONU")&&!onuDeviceSelect?.value)throw new Error("ONU ကို ရွေးထားသောကြောင့် Field Stock ထဲမှ ONU Device ID ကို မဖြစ်မနေရွေးပါ။");
+    if(isComplaint&&isOnuError&&!complaintUsedRaw.includes("ONU"))throw new Error("ONU / ONT Error အတွက် ONU ပစ္စည်းကို Used Materials ထဲတွင် ရွေးပြီး Device ID ချိတ်ဆက်ပါ။");
+    const noMaterials=isComplaint?false:!!e.target.elements.no_materials?.checked;
     const materials=noMaterials?[]:materialRows.map(r=>({inventory_id:r.querySelector(".mat-id").value,qty:Number(r.querySelector(".mat-qty").value)}));
-    const onuAutoConsumed=!!String(f.ont_sn_mac||"").trim()&&(!!onuDeviceSelect?.value||isInstall||isOnuError||isRelocation);
+    const onuAutoConsumed=!!String(f.ont_sn_mac||"").trim()&&(!!onuDeviceSelect?.value||isInstall||isOnuError||isRelocation)&&(!isComplaint||complaintUsedRaw.includes("ONU"));
     if(noMaterials&&materials.length)throw new Error("No stock materials used ကို ရွေးထားလျှင် Material စာရင်းကို ဖယ်ရှားပါ။");
     if(!noMaterials&&!materials.length&&!onuAutoConsumed)throw new Error("Stock အသုံးပြုခဲ့ပါက + Add Material မှ ပစ္စည်းနှင့် အရေအတွက်ရွေးပါ။ Stock မသုံးခဲ့ပါက No stock materials used ကို ရွေးပါ။");
     let photoPath="";const photo=e.target.elements.photo.files[0],photoUpload=photo?await prepareUploadFile(photo,["image/jpeg","image/png","image/webp"],8*1024*1024,"Photo"):null;
     if(photoUpload){photoPath=state.member.isp_id+"/"+id+"/"+Date.now()+"_"+uuidV4()+"."+photoUpload.ext;const {error:uploadError}=await db.storage.from("report-photos").upload(photoPath,photoUpload.file,{upsert:false,contentType:photoUpload.type});if(uploadError)throw uploadError;}
-    const report={report_text:isComplaint?(f.remarks||"Complain completion report"):(f.report_text||f.problem_description||f.repair_action||"Field completion report"),ont_sn_mac:f.ont_sn_mac||"",splitter_port:f.splitter_port||"",rx_power_dbm:f.rx_power_dbm||null,drop_cable_m:f.drop_cable_m||"",fast_conn_qty:f.fast_conn_qty||0,install_user_id:(f.install_user_id_mode||f.install_user_id||"").trim(),wan_access:f.wan_access||"",root_cause:isComplaint?complaintCauses.join(", "):(f.root_cause||""),remarks:isComplaint?(f.remarks||""):(f.report_text||""),photo_url:photoPath,complaint_category:t.complaint_reason||"",problem_description:"",repair_action:isComplaint?complaintUsed.join(", "):(f.repair_action||""),internet_status:"",complaint_causes:complaintCauses,complaint_used_materials:complaintUsed,relocation_old_address:t.old_address||"",relocation_old_zone:t.old_zone||"",relocation_new_address:t.address||"",relocation_new_zone:t.zone||""};
+    const report={report_text:isComplaint?(f.remarks||"Complain completion report"):(f.report_text||f.problem_description||f.repair_action||"Field completion report"),ont_sn_mac:f.ont_sn_mac||"",splitter_port:f.splitter_port||"",rx_power_dbm:f.rx_power_dbm||null,drop_cable_m:isComplaint?"":(f.drop_cable_m||""),fast_conn_qty:f.fast_conn_qty||0,install_user_id:(f.install_user_id_mode||f.install_user_id||"").trim(),wan_access:f.wan_access||"",root_cause:isComplaint?complaintCauses.join(", "):(f.root_cause||""),remarks:isComplaint?(f.remarks||""):(f.report_text||""),photo_url:photoPath,complaint_category:t.complaint_reason||"",problem_description:"",repair_action:isComplaint?complaintUsed.join(", "):(f.repair_action||""),internet_status:"",complaint_causes:complaintCauses,complaint_used_materials:complaintUsed,relocation_old_address:t.old_address||"",relocation_old_zone:t.old_zone||"",relocation_new_address:t.address||"",relocation_new_zone:t.zone||""};
     const {error}=await db.rpc("submit_technical_completion_report",{p_ticket_id:id,p_report:report,p_materials:materials});
     if(error){if(photoPath)await db.storage.from("report-photos").remove([photoPath]);throw error;}
     msg("Completion Report တင်ပြီးပါပြီ။ Admin Verification စောင့်ဆိုင်းနေပါသည်။","success");await renderField();
