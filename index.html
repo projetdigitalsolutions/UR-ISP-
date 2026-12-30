@@ -1173,7 +1173,38 @@ async function renderField(){
   };
   $("addMaterial").onclick=addMaterial;
   const onuDeviceSelect=$("reportOnuDevice"),ontMacInput=form.elements.ont_sn_mac;
-  if(onuDeviceSelect&&ontMacInput){onuDeviceSelect.onchange=()=>{const selected=onuDeviceSelect.value;ontMacInput.value=selected||"";if(selected)form.elements.no_materials.checked=false;};}
+  let complaintMissingMaterials=[];
+  if(isComplaint){
+   const causeOther=form.elements.complaint_cause_other,materialOther=form.elements.complaint_material_other;
+   const causeOtherCheck=form.querySelector('input[name="complaint_causes"][value="Other"]');
+   const materialOtherCheck=form.querySelector('input[name="complaint_used_materials"][value="Other"]');
+   const syncOtherFields=()=>{
+    causeOther.classList.toggle("hidden",!causeOtherCheck.checked);causeOther.required=causeOtherCheck.checked;
+    materialOther.classList.toggle("hidden",!materialOtherCheck.checked);materialOther.required=materialOtherCheck.checked;
+   };
+   const normalizeMaterialName=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+   const aliases={"Patch Cord":["patch cord"],"Adapter":["adapter"],"Fiber Cable":["fiber cable","fiber"],"Sleeves":["sleeve"],"Closure":["closure"]};
+   const syncComplaintMaterials=()=>{
+    syncOtherFields();
+    const selected=[...form.querySelectorAll('input[name="complaint_used_materials"]:checked')].map(x=>x.value);
+    const holder=$("materials"),oldQty={};
+    holder.querySelectorAll(".material-row").forEach(r=>oldQty[r.dataset.complaintKey]=r.querySelector(".mat-qty")?.value||"1");
+    holder.innerHTML="";complaintMissingMaterials=[];
+    selected.filter(x=>x!=="ONU").forEach(label=>{
+     const search=label==="Other"?materialOther.value.trim():label;
+     const terms=label==="Other"?[normalizeMaterialName(search)]:aliases[label]||[normalizeMaterialName(label)];
+     const item=(inv||[]).find(x=>Number(x.available_qty||0)>0&&String(x.category||"").toLowerCase()!=="onu"&&terms.some(term=>term&&normalizeMaterialName(x.item_name).includes(term)));
+     if(!item){complaintMissingMaterials.push(search||label);holder.insertAdjacentHTML("beforeend",'<div class="notice" style="margin:6px 0">'+esc(search||label)+' — Field Stock ထဲတွင် အသုံးပြုနိုင်သော ပစ္စည်းမတွေ့ပါ။ Stock ထုတ်ပေးရန် Admin ကို ဆက်သွယ်ပါ။</div>');return;}
+     const key=label==="Other"?"Other:"+search:label,qty=Math.max(1,Math.min(Number(oldQty[key]||1),Number(item.available_qty||1)));
+     holder.insertAdjacentHTML("beforeend",'<div class="formgrid material-row" data-complaint-key="'+esc(key)+'"><div><label>'+esc(label==="Other"?("Other · "+search):label)+' → Field Stock</label><select class="mat-id"><option value="'+esc(item.id)+'" data-max="'+Number(item.available_qty||0)+'">'+esc(item.item_name)+' · လက်ကျန် '+Number(item.available_qty||0)+'</option></select></div><div><label>Qty Used *</label><input class="mat-qty" type="number" min="1" max="'+Number(item.available_qty||0)+'" step="1" value="'+qty+'" required></div></div>');
+    });
+   };
+   causeOtherCheck.addEventListener("change",syncOtherFields);materialOtherCheck.addEventListener("change",syncComplaintMaterials);
+   causeOther.addEventListener("input",syncOtherFields);materialOther.addEventListener("input",syncComplaintMaterials);
+   form.querySelectorAll('input[name="complaint_used_materials"]').forEach(x=>x.addEventListener("change",syncComplaintMaterials));
+   syncComplaintMaterials();
+  }
+  if(onuDeviceSelect&&ontMacInput){onuDeviceSelect.onchange=()=>{const selected=onuDeviceSelect.value;ontMacInput.value=selected||"";if(selected&&form.elements.no_materials)form.elements.no_materials.checked=false;};}
   form.onsubmit=async e=>{
    e.preventDefault();
    try{
