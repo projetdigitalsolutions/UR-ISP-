@@ -665,8 +665,37 @@ async function renderTickets(){
  const openStatuses=["COMPLETED","VERIFIED","CLOSED"];
  const zones=[...new Set(data.map(t=>String(t.zone||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
  $("tickets").innerHTML=`<div class="card"><h3>Ticket List</h3><div class="toolbar"><input id="ticketSearch" placeholder="Search customer / phone / ticket"><select id="ticketFilter"><option value="">All status</option><option>OPEN</option><option>ASSIGNED</option><option>ACKNOWLEDGED</option><option>IN_PROGRESS</option><option>COMPLETED</option><option>VERIFIED</option><option>REWORK</option><option>CLOSED</option></select><select id="ticketZoneFilter"><option value="">All Wards / Zones</option>${zones.map(z=>'<option value="'+esc(z)+'">'+esc(z)+'</option>').join("")}</select><button class="secondary" id="ticketCsv">Export CSV</button></div><div id="ticketTypeSummary" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0"></div><div id="ticketTable">${ticketTable(data)}</div></div>`;
- const filter=()=>{const s=$("ticketSearch").value.toLowerCase(),st=$("ticketFilter").value,zone=$("ticketZoneFilter").value;const filtered=data.filter(t=>(!st||t.status===st)&&(!zone||String(t.zone||"").trim()===zone)&&JSON.stringify(t).toLowerCase().includes(s));$("ticketTable").innerHTML=ticketTable(filtered);const unfinished=filtered.filter(t=>!openStatuses.includes(String(t.status||"").toUpperCase()));const types=[["INSTALL","Install"],["COMPLAIN","Complain"],["RELOCATION","Relocation"]];$("ticketTypeSummary").innerHTML=types.map(([key,label])=>'<div class="card"><div class="small muted">'+label+' · မပြီးသေး</div><h2 style="margin:6px 0">'+unfinished.filter(t=>String(t.issue_type||"").toUpperCase()===key).length+'</h2></div>').join("");};
+ const filter=()=>{const s=$("ticketSearch").value.toLowerCase(),st=$("ticketFilter").value,zone=$("ticketZoneFilter").value;const filtered=data.filter(t=>(!st||t.status===st)&&(!zone||String(t.zone||"").trim()===zone)&&JSON.stringify(t).toLowerCase().includes(s));$("ticketTable").innerHTML=ticketTable(filtered);const unfinished=filtered.filter(t=>!openStatuses.includes(String(t.status||"").toUpperCase()));const types=[["INSTALL","Install"],["COMPLAIN","Complain"],["RELOCATION","Relocation"]];$("ticketTypeSummary").innerHTML=types.map(([key,label])=>'<button type="button" class="card" data-ticket-type="'+key+'" style="text-align:left;cursor:pointer;border:1px solid var(--border,#dbe3ec);background:#fff;color:inherit"><div class="small muted">'+label+' · မပြီးသေး</div><h2 style="margin:6px 0">'+unfinished.filter(t=>String(t.issue_type||"").toUpperCase()===key).length+'</h2><div class="small" style="color:#1769aa">အသေးစိတ်ကြည့်ရန် ↗</div></button>').join("");};
  $("ticketSearch").oninput=filter;$("ticketFilter").onchange=filter;$("ticketZoneFilter").onchange=filter;$("ticketCsv").onclick=()=>exportXlsx(data,"UR-ISP-Tickets.xlsx");filter();
+ $("ticketTypeSummary").onclick=e=>{
+  const card=e.target.closest("[data-ticket-type]");
+  if(!card)return;
+  const type=card.dataset.ticketType;
+  const labels={INSTALL:"Install",COMPLAIN:"Complain",RELOCATION:"Relocation"};
+  const pending=data.filter(t=>String(t.issue_type||"").toUpperCase()===type&&!openStatuses.includes(String(t.status||"").toUpperCase()));
+  const detailRows=pending.map(t=>{
+   const details=[
+    ["Customer",t.customer_name],["Phone",t.phone],["Viber No.",t.viber_no],["PPPoE ID",t.pppoe_username],
+    ["Ticket Type",labels[type]],["Status",t.status],["Priority",t.priority],["Ward / Zone",t.zone],
+    ["Address",t.address],["New Address",t.new_address],["Assigned Field",state.assignedDisplayNames?.[t.assigned_to_user_id||t.assigned_to]||(t.assigned_to_user_id||t.assigned_to?"Field Staff":"Unassigned")],
+    ["Internet Package",t.plan_label||t.package_name],["Complain Reason",t.complain_reason||t.reason],
+    ["ONT Serial / MAC",t.ont_serial_mac||t.ont_mac||t.mac_address],["Notes / Remarks",t.notes],
+    ["Created At",t.created_at?new Date(t.created_at).toLocaleString():""],["Updated At",t.updated_at?new Date(t.updated_at).toLocaleString():""]
+   ].filter(([,v])=>v!==undefined&&v!==null&&String(v).trim()!=="");
+   const extra=Object.entries(t).filter(([k,v])=>!["id","isp_id","customer_id","assigned_to_user_id","assigned_to","customer_name","phone","viber_no","pppoe_username","issue_type","status","priority","zone","address","new_address","plan_label","package_name","complain_reason","reason","ont_serial_mac","ont_mac","mac_address","notes","created_at","updated_at","deleted_at","deleted_by"].includes(k)&&v!==undefined&&v!==null&&String(v).trim()!=="");
+   return '<div class="card" style="margin:10px 0"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>'+esc(t.customer_name||"Customer")+'</b><span class="pill">'+esc(t.status||"")+'</span></div><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-top:10px">'+details.map(([k,v])=>'<div><div class="small muted">'+esc(k)+'</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(typeof v==="object"?JSON.stringify(v):v)+'</div></div>').join("")+extra.map(([k,v])=>'<div><div class="small muted">'+esc(k.replace(/_/g," "))+'</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(typeof v==="object"?JSON.stringify(v):v)+'</div></div>').join("")+'</div></div>';
+  }).join("");
+  const overlay=document.createElement("div");
+  overlay.id="pendingTicketPopup";
+  overlay.style.cssText="position:fixed;inset:0;background:rgba(8,22,40,.68);z-index:10050;display:flex;align-items:center;justify-content:center;padding:16px";
+  overlay.innerHTML='<div role="dialog" aria-modal="true" aria-label="'+esc(labels[type])+' Pending Tickets" style="background:#fff;color:#172b43;border-radius:16px;width:min(1050px,96vw);max-height:90vh;overflow:auto;padding:20px;box-shadow:0 18px 60px rgba(0,0,0,.3)"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:-20px;background:#fff;padding:4px 0 12px;z-index:1"><div><h3 style="margin:0">'+esc(labels[type])+' · မပြီးသေးသောစာရင်း</h3><div class="small muted">စုစုပေါင်း '+pending.length+' ခု</div></div><button type="button" class="secondary" id="closePendingTicketPopup">ပိတ်ရန် ✕</button></div>'+(detailRows||'<div class="notice">မပြီးသေးသော Ticket မရှိပါ။</div>')+'</div>';
+  document.body.appendChild(overlay);
+  const close=()=>overlay.remove();
+  overlay.querySelector("#closePendingTicketPopup").onclick=close;
+  overlay.addEventListener("click",ev=>{if(ev.target===overlay)close();});
+  const onKey=ev=>{if(ev.key==="Escape"){close();document.removeEventListener("keydown",onKey);}};
+  document.addEventListener("keydown",onKey);
+ };
  $("ticketTable").onclick=async e=>{
   const deleteBtn=e.target.closest("[data-ticket-delete]");
   const closeBtn=e.target.closest("[data-ticket-close]");
