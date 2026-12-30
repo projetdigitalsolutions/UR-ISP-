@@ -1213,6 +1213,7 @@ async function renderField(){
     const materialRows=[...document.querySelectorAll("#materials .material-row")];
     const complaintCauseRaw=[...e.target.querySelectorAll('input[name="complaint_causes"]:checked')].map(x=>x.value);
     const complaintUsedRaw=[...e.target.querySelectorAll('input[name="complaint_used_materials"]:checked')].map(x=>x.value);
+    if(isComplaint&&!complaintUsedRaw.includes("ONU"))f.ont_sn_mac="";
     const complaintCauses=complaintCauseRaw.map(x=>x==="Other"?"Other: "+String(f.complaint_cause_other||"").trim():x);
     const complaintUsed=complaintUsedRaw.map(x=>x==="Other"?"Other: "+String(f.complaint_material_other||"").trim():x);
     if(isComplaint&&!complaintCauses.length)throw new Error("Complain အကြောင်းရင်း အနည်းဆုံးတစ်ခု ရွေးပါ။");
