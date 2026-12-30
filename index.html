@@ -1177,37 +1177,34 @@ async function renderField(){
   const addMaterialButton=$("addMaterial");if(addMaterialButton)addMaterialButton.onclick=addMaterial;
   const onuDeviceSelect=$("reportOnuDevice"),ontMacInput=form.elements.ont_sn_mac;
   let complaintMissingMaterials=[];
-  if(isComplaint){
-   const causeOther=form.elements.complaint_cause_other,materialOther=form.elements.complaint_material_other;
-   const causeOtherCheck=form.querySelector('input[name="complaint_causes"][value="Other"]');
-   const materialOtherCheck=form.querySelector('input[name="complaint_used_materials"][value="Other"]');
-   const syncOtherFields=()=>{
-    causeOther.classList.toggle("hidden",!causeOtherCheck.checked);causeOther.required=causeOtherCheck.checked;
-    materialOther.classList.toggle("hidden",!materialOtherCheck.checked);materialOther.required=materialOtherCheck.checked;
-   };
-   const normalizeMaterialName=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
-   const aliases={"Patch Cord":["patch cord","patchcord"],"Adapter":["adapter","power supply"],"Fiber Cable":["fiber cable","fibre cable","fiber optic","fibre optic","drop cable"],"Sleeves":["sleeve","splice protector","heat shrink"],"Closure":["closure","splice closure","joint closure"]};
-   const syncComplaintMaterials=()=>{
-    syncOtherFields();
-    const selected=[...form.querySelectorAll('input[name="complaint_used_materials"]:checked')].map(x=>x.value);
-    const holder=$("materials"),oldQty={};
-    holder.querySelectorAll(".material-row").forEach(r=>oldQty[r.dataset.complaintKey]=r.querySelector(".mat-qty")?.value||"1");
-    holder.innerHTML="";complaintMissingMaterials=[];
-    selected.filter(x=>x!=="ONU").forEach(label=>{
-     const search=label==="Other"?materialOther.value.trim():label;
-     const terms=label==="Other"?[normalizeMaterialName(search)]:aliases[label]||[normalizeMaterialName(label)];
-     const item=(inv||[]).find(x=>Number(x.available_qty||0)>0&&String(x.category||"").toLowerCase()!=="onu"&&terms.some(term=>term&&normalizeMaterialName(String(x.item_name||"")+" "+String(x.category||"")).includes(term)));
-     if(!item){complaintMissingMaterials.push(search||label);holder.insertAdjacentHTML("beforeend",'<div class="notice" style="margin:6px 0">'+esc(search||label)+' — Field Stock ထဲတွင် အသုံးပြုနိုင်သော ပစ္စည်းမတွေ့ပါ။ Stock ထုတ်ပေးရန် Admin ကို ဆက်သွယ်ပါ။</div>');return;}
-     const key=label==="Other"?"Other:"+search:label,qty=Math.max(1,Math.min(Number(oldQty[key]||1),Number(item.available_qty||1)));
-     holder.insertAdjacentHTML("beforeend",'<div class="formgrid material-row" data-complaint-key="'+esc(key)+'"><div><label>'+esc(label==="Other"?("Other · "+search):label)+' → Field Stock</label><select class="mat-id"><option value="'+esc(item.id)+'" data-max="'+Number(item.available_qty||0)+'">'+esc(item.item_name)+' · လက်ကျန် '+Number(item.available_qty||0)+'</option></select></div><div><label>Qty Used *</label><input class="mat-qty" type="number" min="1" max="'+Number(item.available_qty||0)+'" step="1" value="'+qty+'" required></div></div>');
-    });
-   };
-   causeOtherCheck.addEventListener("change",syncOtherFields);materialOtherCheck.addEventListener("change",syncComplaintMaterials);
-   causeOther.addEventListener("input",syncOtherFields);materialOther.addEventListener("input",syncComplaintMaterials);
-   form.querySelectorAll('input[name="complaint_used_materials"]').forEach(x=>x.addEventListener("change",syncComplaintMaterials));
-   syncComplaintMaterials();
-  }
-  if(onuDeviceSelect&&ontMacInput){onuDeviceSelect.onchange=()=>{const selected=onuDeviceSelect.value;ontMacInput.value=selected||"";if(selected&&form.elements.no_materials)form.elements.no_materials.checked=false;};}
+  const materialOther=form.elements.material_other;
+  const materialOtherCheck=form.querySelector('input[name="used_materials"][value="Other"]');
+  const causeOther=form.elements.complaint_cause_other;
+  const causeOtherCheck=form.querySelector('input[name="complaint_causes"][value="Other"]');
+  const syncCauseOther=()=>{if(causeOther&&causeOtherCheck){causeOther.classList.toggle("hidden",!causeOtherCheck.checked);causeOther.required=causeOtherCheck.checked;}};
+  if(causeOtherCheck){causeOtherCheck.addEventListener("change",syncCauseOther);syncCauseOther();}
+  const syncOtherMaterial=()=>{if(materialOther&&materialOtherCheck){materialOther.classList.toggle("hidden",!materialOtherCheck.checked);materialOther.required=materialOtherCheck.checked;}};
+  const normalizeMaterialName=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+  const materialAliases={"Drop Cable":["drop cable"],"Patch Cord":["patch cord","patchcord"],"Adapter":["adapter","power supply"],"Fiber Cable":["fiber cable","fibre cable","fiber optic","fibre optic"],"Sleeves":["sleeve","splice protector","heat shrink"],"Closure":["closure","splice closure","joint closure"]};
+  const syncUsedMaterials=()=>{
+   syncOtherMaterial();
+   const selected=[...form.querySelectorAll('input[name="used_materials"]:checked')].map(x=>x.value);
+   const holder=$("materials"),oldQty={};
+   holder.querySelectorAll(".material-row").forEach(r=>oldQty[r.dataset.materialKey]=r.querySelector(".mat-qty")?.value||"1");
+   holder.innerHTML="";complaintMissingMaterials=[];
+   selected.filter(x=>x!=="ONU").forEach(label=>{
+    const search=label==="Other"?String(materialOther?.value||"").trim():label;
+    const terms=label==="Other"?[normalizeMaterialName(search)]:materialAliases[label]||[normalizeMaterialName(label)];
+    const item=(inv||[]).find(x=>Number(x.available_qty||0)>0&&String(x.category||"").toLowerCase()!=="onu"&&terms.some(term=>term&&normalizeMaterialName(String(x.item_name||"")+" "+String(x.category||"")).includes(term)));
+    if(!item){complaintMissingMaterials.push(search||label);holder.insertAdjacentHTML("beforeend",'<div class="notice" style="margin:6px 0">'+esc(search||label)+' — Field Stock ထဲတွင် အသုံးပြုနိုင်သော ပစ္စည်းမတွေ့ပါ။ Admin ထံမှ Stock ထုတ်ပေးရန်လိုအပ်ပါသည်။</div>');return;}
+    const key=label==="Other"?"Other:"+search:label,unit=String(item.unit||"").toLowerCase(),step=/meter|metre/.test(unit)?"0.1":"1",max=Number(item.available_qty||0),qty=Math.max(Number(step),Math.min(Number(oldQty[key]||1),max));
+    holder.insertAdjacentHTML("beforeend",'<div class="formgrid material-row" data-material-key="'+esc(key)+'"><div><label>'+esc(label==="Other"?("Other · "+search):label)+' → Field Stock</label><select class="mat-id"><option value="'+esc(item.id)+'" data-max="'+max+'">'+esc(item.item_name)+' · Available '+max+' '+esc(item.unit||"")+'</option></select></div><div><label>Qty Used *</label><input class="mat-qty" type="number" min="'+step+'" max="'+max+'" step="'+step+'" value="'+qty+'" required></div></div>');
+   });
+  };
+  if(materialOtherCheck){materialOtherCheck.addEventListener("change",syncUsedMaterials);materialOther.addEventListener("input",syncUsedMaterials);}
+  form.querySelectorAll('input[name="used_materials"]').forEach(x=>x.addEventListener("change",syncUsedMaterials));
+  syncUsedMaterials();
+  if(onuDeviceSelect&&ontMacInput){onuDeviceSelect.onchange=()=>{ontMacInput.value=onuDeviceSelect.value||"";};}
   form.onsubmit=async e=>{
    e.preventDefault();
    try{
