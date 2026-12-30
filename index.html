@@ -1171,7 +1171,7 @@ async function renderField(){
    d.innerHTML='<div><label>Material</label><select class="mat-id">'+available.map(x=>'<option value="'+esc(x.id)+'" data-max="'+Number(x.available_qty||0)+'">'+esc(x.item_name)+' · လက်ကျန် '+Number(x.available_qty||0)+'</option>').join("")+'</select></div><div><label>Qty Used</label><input class="mat-qty" type="number" min="1" max="'+Number(available[0].available_qty||1)+'" step="1" value="1"></div><div style="grid-column:1/-1;display:flex;justify-content:flex-end"><button type="button" class="danger secondary remove-material" aria-label="Remove material">× ဖယ်ရှားရန်</button></div>';
    const sel=d.querySelector(".mat-id"),qty=d.querySelector(".mat-qty");sel.onchange=()=>{const max=Number(sel.options[sel.selectedIndex].dataset.max||0);qty.max=String(max);qty.value=String(Math.min(Number(qty.value||1),max));};d.querySelector(".remove-material").onclick=()=>d.remove();$("materials").appendChild(d);form.elements.no_materials.checked=false;
   };
-  $("addMaterial").onclick=addMaterial;
+  const addMaterialButton=$("addMaterial");if(addMaterialButton)addMaterialButton.onclick=addMaterial;
   const onuDeviceSelect=$("reportOnuDevice"),ontMacInput=form.elements.ont_sn_mac;
   let complaintMissingMaterials=[];
   if(isComplaint){
