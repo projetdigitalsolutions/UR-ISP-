@@ -884,6 +884,16 @@ async function renderInventory(){
  const onuItems=data.filter(x=>String(x.category||"").toLowerCase()==="onu");
  const onuOptions=onuItems.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.item_name)+' · Main Store '+Number(x.stock_qty||0)+'</option>').join("");
  const macBox='<div class="inv-mac"><label>ONU MAC / Serial (တစ်ကြောင်းလျှင် တစ်ခု)</label><textarea name="mac_addresses" rows="3" placeholder="MAC / Serial တစ်ခုချင်းစီ"></textarea></div>';
+ let deviceReturns=[],terminatedCustomers=[],returnCustomerById={};
+ if(canManage){
+  const [rr,tc]=await Promise.all([
+   db.from("terminated_device_returns").select("*").eq("isp_id",ispId).order("created_at",{ascending:false}).limit(500),
+   db.from("customers").select("id,customer_code,full_name,phone,pppoe_username,mac_address").eq("isp_id",ispId).eq("status","TERMINATED").order("customer_code")
+  ]);
+  if(rr.error)throw rr.error;if(tc.error)throw tc.error;
+  deviceReturns=rr.data||[];terminatedCustomers=tc.data||[];
+  returnCustomerById=Object.fromEntries(terminatedCustomers.map(x=>[x.id,x]));
+ }
  $("inventory").innerHTML=
  '<div class="card"><h3>Main Store Stock</h3><div class="toolbar"><input id="invSearch" placeholder="Search item">'+(canManage?'<button class="secondary" id="invExport">Export Excel</button>':'')+'</div><div id="invTable">'+inventoryTable(data,canManage)+'</div></div>'+
  (canManage?
@@ -897,6 +907,32 @@ async function renderInventory(){
  (canView?'<div class="card"><h3>Field Stock · Field တစ်ဦးချင်းစီ</h3>'+table(["Field","Category","Item","Balance","Unit"],fieldStock.map(x=>'<tr><td>'+esc(x.field_name)+'</td><td>'+esc(x.category||"")+'</td><td>'+esc(x.item_name)+'</td><td><b>'+Number(x.quantity||0)+'</b></td><td>'+esc(x.unit||"")+'</td></tr>').join(""))+'</div>':'')+
  (canView?'<div class="card"><h3>ONU MAC / Serial Register</h3>'+table(["ONU Item","Brand","Model","MAC Address","Serial Number","Status","Field","Customer","Ticket"],serials.map(x=>'<tr><td>'+esc(itemById[x.inventory_id]?.item_name||"ONU")+'</td><td>'+esc(x.brand||"—")+'</td><td>'+esc(x.model||"—")+'</td><td><b>'+esc(x.mac_address)+'</b></td><td>'+esc(x.serial_number||"—")+'</td><td>'+esc(x.status)+'</td><td>'+esc(fields.find(y=>y.id===x.field_member_id)?.name||"—")+'</td><td>'+esc(customerById[x.customer_id]?.full_name||customerById[x.customer_id]?.customer_code||"—")+'</td><td>'+esc(x.ticket_id||"—")+'</td></tr>').join(""))+'</div>'+
  '<div class="card"><h3>Stock Movement History · မှတ်တမ်းအားလုံး</h3><div class="toolbar" style="flex-wrap:wrap"><input id="moveFromDate" type="date" aria-label="From date"><input id="moveToDate" type="date" aria-label="To date"><select id="moveItemFilter"><option value="">ပစ္စည်းအားလုံး</option>'+data.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.item_name)+'</option>').join("")+'</select><select id="moveFieldFilter"><option value="">Field အားလုံး</option>'+fields.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join("")+'</select></div><div id="moveHistoryTable"></div><div class="toolbar" style="justify-content:center;margin-top:12px"><button type="button" class="secondary" id="moveLoadMore" '+(movesHasMore?'':'disabled')+'>ပိုမိုကြည့်ရန် · နောက်ထပ် 100 ခု</button><span class="small muted" id="moveHistoryCount"></span></div></div>':'');
+ if(canManage){
+  const returnStatusLabel={NOT_RETURNED:"မပြန်ရသေး",PARTIAL:"တစ်စိတ်တစ်ပိုင်း",RETURNED:"ပြန်ရရှိပြီး",LOST:"ပျောက်ဆုံး",DAMAGED:"ပျက်စီး"};
+  const returnRowsHtml=deviceReturns.map(r=>{
+   const customer=returnCustomerById[r.customer_id]||{};
+   const canReceive=!["RETURNED","LOST","DAMAGED"].includes(r.status);
+   return '<tr><td>'+esc(customer.customer_code||"—")+'<br>'+esc(customer.full_name||"")+'<br><small>'+esc(customer.pppoe_username||"")+'</small></td><td>'+esc(r.device_type)+' · '+esc(r.item_name)+'<br><small>'+esc([r.brand,r.model].filter(Boolean).join(" / ")||"")+'</small></td><td><b>'+esc(r.device_identifier||"—")+'</b></td><td>'+Number(r.expected_qty||1)+' / '+Number(r.received_qty||0)+'</td><td><span class="pill '+(r.status==="RETURNED"?"good":r.status==="LOST"||r.status==="DAMAGED"?"bad":"warn")+'">'+esc(returnStatusLabel[r.status]||r.status)+'</span></td><td>'+(canReceive?'<div style="min-width:220px"><select data-return-condition="'+esc(r.id)+'"><option value="GOOD">ကောင်းမွန်</option><option value="DAMAGED">ပျက်စီး</option><option value="LOST">ပျောက်ဆုံး</option></select><input data-return-qty="'+esc(r.id)+'" type="number" min="0" max="'+Number(r.expected_qty||1)+'" value="'+Number(r.expected_qty||1)+'" style="margin:5px 0"><input data-return-notes="'+esc(r.id)+'" placeholder="လက်ခံမှတ်ချက် (optional)"><button type="button" data-return-confirm="'+esc(r.id)+'" style="margin-top:5px">အတည်ပြုလက်ခံရန်</button></div>':'—')+'</td></tr>';
+  }).join("");
+  $("inventory").insertAdjacentHTML("beforeend",
+   '<div class="card" id="terminatedDeviceReturnsCard"><h3>Terminated Device Return · Terminate Customer ပစ္စည်းပြန်အပ်မှု</h3><p class="small muted">Customer ကို Terminate လုပ်သည့်အခါ ONU စာရင်းရှိပါက အလိုအလျောက်ထည့်ပေးသည်။ Router / Adapter စသည့် ပစ္စည်းများကို အောက်ပါ Form မှ ထပ်ထည့်နိုင်သည်။ ကောင်းမွန်ကြောင်း အတည်ပြုပြီးမှသာ Main Store Stock တိုးမည်။ ပျက်စီး/ပျောက်ဆုံးပစ္စည်းများ Stock ထဲ မဝင်ပါ။</p>'+
+   '<div class="grid">'+metric("ပြန်မရသေး",deviceReturns.filter(x=>["NOT_RETURNED","PARTIAL"].includes(x.status)).length)+metric("ပြန်ရရှိပြီး",deviceReturns.filter(x=>x.status==="RETURNED").length)+metric("ပျက်စီး / ပျောက်ဆုံး",deviceReturns.filter(x=>["DAMAGED","LOST"].includes(x.status)).length)+'</div>'+
+   '<form id="terminatedDeviceReturnAddForm" class="formgrid" style="margin:14px 0;padding:14px;background:#f7faff;border:1px solid var(--line);border-radius:12px">'+
+   '<div><label>Terminated Customer</label><select name="customer_id" required><option value="">Customer ရွေးပါ</option>'+terminatedCustomers.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.customer_code)+' · '+esc(x.full_name)+' · '+esc(x.pppoe_username||"No PPPoE")+'</option>').join("")+'</select></div>'+
+   '<div><label>Inventory Item (Stock ချိတ်ရန်)</label><select name="inventory_id"><option value="">မရွေးရသေး / Track သာလုပ်မည်</option>'+items+'</select></div>'+
+   '<div><label>Device Type</label><select name="device_type"><option>ONU</option><option>Router</option><option>Adapter</option><option>Other</option></select></div>'+
+   '<div><label>ပစ္စည်းအမည်</label><input name="item_name" required placeholder="ဥပမာ ONU / Wi-Fi Router"></div>'+
+   '<div><label>Brand</label><input name="brand"></div><div><label>Model</label><input name="model"></div>'+
+   '<div><label>MAC / Serial / Device ID</label><input name="device_identifier"></div>'+
+   '<div><label>မျှော်မှန်းပြန်အပ်ရမည့် အရေအတွက်</label><input name="expected_qty" type="number" min="1" value="1" required></div>'+
+   '<div style="grid-column:1/-1"><label>မှတ်ချက်</label><input name="notes" placeholder="Optional"></div>'+
+   '<div><button type="submit">Return List ထဲ ထည့်ရန်</button></div></form>'+
+   '<div class="tablewrap">'+table(["Customer","ပစ္စည်း","MAC / Serial","Expected / Received","အခြေအနေ","လက်ခံအတည်ပြု"],returnRowsHtml)+'</div>'+
+   '<p class="small muted">အလိုအလျောက်ဖန်တီးထားသော ONU မှတ်တမ်းတွင် Inventory Item မချိတ်ထားပါက Return List မှတ်တမ်းအဖြစ်သာ သိမ်းမည်။ Stock တိုးရန် Inventory Item ကို ရွေးပြီး မှတ်တမ်းအသစ် ထည့်ကာ ကောင်းမွန်ကြောင်း အတည်ပြုပါ။</p></div>');
+  const addReturnForm=$("terminatedDeviceReturnAddForm");
+  addReturnForm.onsubmit=async e=>{e.preventDefault();try{const v=Object.fromEntries(new FormData(e.target));const qty=Number(v.expected_qty);if(!Number.isInteger(qty)||qty<1)throw new Error("Expected Quantity ကို မှန်ကန်စွာဖြည့်ပါ။");if(String(v.device_type).toLowerCase()==="onu"&&qty!==1)throw new Error("ONU ကို Device ID တစ်ခုလျှင် Row တစ်ခုစီ ထည့်ပါ။");const {error}=await db.from("terminated_device_returns").insert({isp_id:ispId,customer_id:v.customer_id,inventory_id:v.inventory_id||null,device_type:v.device_type,item_name:v.item_name.trim(),brand:v.brand.trim()||null,model:v.model.trim()||null,device_identifier:v.device_identifier.trim()||null,expected_qty:qty,notes:v.notes.trim()||null,created_by:state.user.id});if(error)throw error;msg("Device Return List ထဲ ထည့်ပြီးပါပြီ။","success");await renderInventory();}catch(err){msg(await readableError(err),"error");}};
+  $("terminatedDeviceReturnsCard").addEventListener("click",async e=>{const b=e.target.closest("[data-return-confirm]");if(!b)return;const id=b.dataset.returnConfirm,qty=Number($("terminatedDeviceReturnsCard").querySelector('[data-return-qty="'+id+'"]').value),condition=$("terminatedDeviceReturnsCard").querySelector('[data-return-condition="'+id+'"]').value,notes=$("terminatedDeviceReturnsCard").querySelector('[data-return-notes="'+id+'"]').value;try{if(condition==="LOST"&&qty!==0)throw new Error("ပျောက်ဆုံးပါက Received Quantity ကို 0 ထားပါ။");if(condition==="DAMAGED"&&qty<1)throw new Error("ပျက်စီးပစ္စည်းကို လက်ခံရရှိသည့် Quantity ဖြည့်ပါ။");b.disabled=true;const {data:result,error}=await db.rpc("receive_terminated_device_return",{p_return_id:id,p_received_qty:qty,p_condition:condition,p_notes:notes||null});if(error)throw error;msg("Device Return အတည်ပြုပြီးပါပြီ။ Stock ထဲဝင်သည့်အရေအတွက်: "+Number(result?.stock_added||0),"success");await renderInventory();}catch(err){msg(await readableError(err),"error");b.disabled=false;}});
+ }
  // Present each inventory work area as a clear, wrapping section tab.
  const inventoryCards=[...$("inventory").children].filter(el=>el.classList.contains("card"));
  const inventoryTabs=document.createElement("div");
