@@ -1183,7 +1183,7 @@ async function renderField(){
     materialOther.classList.toggle("hidden",!materialOtherCheck.checked);materialOther.required=materialOtherCheck.checked;
    };
    const normalizeMaterialName=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
-   const aliases={"Patch Cord":["patch cord"],"Adapter":["adapter"],"Fiber Cable":["fiber cable","fiber"],"Sleeves":["sleeve"],"Closure":["closure"]};
+   const aliases={"Patch Cord":["patch cord","patchcord"],"Adapter":["adapter","power supply"],"Fiber Cable":["fiber cable","fibre cable","fiber optic","fibre optic","drop cable"],"Sleeves":["sleeve","splice protector","heat shrink"],"Closure":["closure","splice closure","joint closure"]};
    const syncComplaintMaterials=()=>{
     syncOtherFields();
     const selected=[...form.querySelectorAll('input[name="complaint_used_materials"]:checked')].map(x=>x.value);
@@ -1193,7 +1193,7 @@ async function renderField(){
     selected.filter(x=>x!=="ONU").forEach(label=>{
      const search=label==="Other"?materialOther.value.trim():label;
      const terms=label==="Other"?[normalizeMaterialName(search)]:aliases[label]||[normalizeMaterialName(label)];
-     const item=(inv||[]).find(x=>Number(x.available_qty||0)>0&&String(x.category||"").toLowerCase()!=="onu"&&terms.some(term=>term&&normalizeMaterialName(x.item_name).includes(term)));
+     const item=(inv||[]).find(x=>Number(x.available_qty||0)>0&&String(x.category||"").toLowerCase()!=="onu"&&terms.some(term=>term&&normalizeMaterialName(String(x.item_name||"")+" "+String(x.category||"")).includes(term)));
      if(!item){complaintMissingMaterials.push(search||label);holder.insertAdjacentHTML("beforeend",'<div class="notice" style="margin:6px 0">'+esc(search||label)+' — Field Stock ထဲတွင် အသုံးပြုနိုင်သော ပစ္စည်းမတွေ့ပါ။ Stock ထုတ်ပေးရန် Admin ကို ဆက်သွယ်ပါ။</div>');return;}
      const key=label==="Other"?"Other:"+search:label,qty=Math.max(1,Math.min(Number(oldQty[key]||1),Number(item.available_qty||1)));
      holder.insertAdjacentHTML("beforeend",'<div class="formgrid material-row" data-complaint-key="'+esc(key)+'"><div><label>'+esc(label==="Other"?("Other · "+search):label)+' → Field Stock</label><select class="mat-id"><option value="'+esc(item.id)+'" data-max="'+Number(item.available_qty||0)+'">'+esc(item.item_name)+' · လက်ကျန် '+Number(item.available_qty||0)+'</option></select></div><div><label>Qty Used *</label><input class="mat-qty" type="number" min="1" max="'+Number(item.available_qty||0)+'" step="1" value="'+qty+'" required></div></div>');
