@@ -858,19 +858,19 @@ async function renderInventory(){
  const custom=[...new Set(data.map(x=>String(x.category||"").trim()).filter(Boolean))].filter(x=>!cats.includes(x)).sort();
  const catOptions=[...cats,...custom].map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join("")+'<option value="__custom__">+ Custom Category</option>';
  const canManage=state.owner||state.member?.role==="admin"||can("inventory.manage"),canView=canManage||can("inventory.view"),ispId=state.member?.isp_id;
- let fields=[],fieldStock=[],serials=[],moves=[],customerById={};
+ let fields=[],fieldStock=[],serials=[],moves=[],customerById={},movesOffset=0,movesHasMore=false;
  if(canView){
   const [mr,nr,sr,ur,vr]=await Promise.all([
    db.from("isp_members").select("id,user_id").eq("isp_id",ispId).eq("role","field").eq("is_active",true),
    db.rpc("get_isp_field_staff_display_names",{p_isp_id:ispId}),
    db.rpc("admin_inventory_field_stock",{p_isp_id:ispId}),
    db.from("inventory_serials").select("inventory_id,mac_address,brand,model,serial_number,status,field_member_id,customer_id,ticket_id").eq("isp_id",ispId).order("created_at",{ascending:false}).limit(250),
-   db.from("inventory_movements").select("inventory_id,movement_type,quantity,field_member_id,from_location,to_location,reason,note,created_at").eq("isp_id",ispId).order("created_at",{ascending:false}).limit(100)
+   db.from("inventory_movements").select("inventory_id,movement_type,quantity,field_member_id,from_location,to_location,reason,note,created_at").eq("isp_id",ispId).order("created_at",{ascending:false}).range(0,99)
   ]);
   [mr,nr,sr,ur,vr].forEach(x=>{if(x.error)throw x.error;});
   const names=Object.fromEntries((nr.data||[]).map(x=>[x.user_id,x.display_name||""]));
   fields=(mr.data||[]).map((x,i)=>({id:x.id,name:names[x.user_id]||("Field "+(i+1))}));
-  fieldStock=sr.data||[];serials=ur.data||[];moves=vr.data||[];
+  fieldStock=sr.data||[];serials=ur.data||[];moves=vr.data||[];movesOffset=moves.length;movesHasMore=moves.length===100;
   const customerIds=[...new Set(serials.map(x=>x.customer_id).filter(Boolean))];
   if(customerIds.length){const cr=await db.from("customers").select("id,full_name,customer_code").eq("isp_id",ispId).in("id",customerIds);if(cr.error)throw cr.error;customerById=Object.fromEntries((cr.data||[]).map(x=>[x.id,x]));}
  }
@@ -892,7 +892,7 @@ async function renderInventory(){
  '':'')+
  (canView?'<div class="card"><h3>Field Stock · Field တစ်ဦးချင်းစီ</h3>'+table(["Field","Category","Item","Balance","Unit"],fieldStock.map(x=>'<tr><td>'+esc(x.field_name)+'</td><td>'+esc(x.category||"")+'</td><td>'+esc(x.item_name)+'</td><td><b>'+Number(x.quantity||0)+'</b></td><td>'+esc(x.unit||"")+'</td></tr>').join(""))+'</div>':'')+
  (canView?'<div class="card"><h3>ONU MAC / Serial Register</h3>'+table(["ONU Item","Brand","Model","MAC Address","Serial Number","Status","Field","Customer","Ticket"],serials.map(x=>'<tr><td>'+esc(itemById[x.inventory_id]?.item_name||"ONU")+'</td><td>'+esc(x.brand||"—")+'</td><td>'+esc(x.model||"—")+'</td><td><b>'+esc(x.mac_address)+'</b></td><td>'+esc(x.serial_number||"—")+'</td><td>'+esc(x.status)+'</td><td>'+esc(fields.find(y=>y.id===x.field_member_id)?.name||"—")+'</td><td>'+esc(customerById[x.customer_id]?.full_name||customerById[x.customer_id]?.customer_code||"—")+'</td><td>'+esc(x.ticket_id||"—")+'</td></tr>').join(""))+'</div>'+
- '<div class="card"><h3>Stock Movement History · နောက်ဆုံး 100 ခု</h3>'+table(["Date","Action","Item","Qty","From","To","Reason"],moves.map(x=>'<tr><td>'+new Date(x.created_at).toLocaleString("en-GB",{timeZone:"Asia/Yangon"})+'</td><td>'+esc(x.movement_type)+'</td><td>'+esc(itemById[x.inventory_id]?.item_name||"")+'</td><td>'+Number(x.quantity||0)+'</td><td>'+esc(x.from_location||"—")+'</td><td>'+esc(x.to_location||"—")+'</td><td>'+esc(x.reason||x.note||"")+'</td></tr>').join(""))+'</div>':'');
+ '<div class="card"><h3>Stock Movement History · မှတ်တမ်းအားလုံး</h3><div class="toolbar" style="flex-wrap:wrap"><input id="moveFromDate" type="date" aria-label="From date"><input id="moveToDate" type="date" aria-label="To date"><select id="moveItemFilter"><option value="">ပစ္စည်းအားလုံး</option>'+data.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.item_name)+'</option>').join("")+'</select><select id="moveFieldFilter"><option value="">Field အားလုံး</option>'+fields.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join("")+'</select></div><div id="moveHistoryTable"></div><div class="toolbar" style="justify-content:center;margin-top:12px"><button type="button" class="secondary" id="moveLoadMore" '+(movesHasMore?'':'disabled')+'>ပိုမိုကြည့်ရန် · နောက်ထပ် 100 ခု</button><span class="small muted" id="moveHistoryCount"></span></div></div>':'');
  // Present each inventory work area as a clear, wrapping section tab.
  const inventoryCards=[...$("inventory").children].filter(el=>el.classList.contains("card"));
  const inventoryTabs=document.createElement("div");
@@ -919,6 +919,23 @@ async function renderInventory(){
   card.setAttribute("aria-label",heading);
  });
  if(inventoryCards.length){$("inventory").prepend(inventoryTabs);activateInventoryTab(0);}
+ const renderMoveHistory=()=>{
+  const from=$("moveFromDate").value,to=$("moveToDate").value,item=$("moveItemFilter").value,field=$("moveFieldFilter").value;
+  const filtered=moves.filter(x=>(!from||String(x.created_at).slice(0,10)>=from)&&(!to||String(x.created_at).slice(0,10)<=to)&&(!item||x.inventory_id===item)&&(!field||x.field_member_id===field));
+  $("moveHistoryTable").innerHTML=table(["Date","Action","Item","Qty","From","To","Reason"],filtered.map(x=>'<tr><td>'+new Date(x.created_at).toLocaleString("en-GB",{timeZone:"Asia/Yangon"})+'</td><td>'+esc(x.movement_type)+'</td><td>'+esc(itemById[x.inventory_id]?.item_name||"")+'</td><td>'+Number(x.quantity||0)+'</td><td>'+esc(x.from_location||"—")+'</td><td>'+esc(x.to_location||"—")+'</td><td>'+esc(x.reason||x.note||"")+'</td></tr>').join(""));
+  $("moveHistoryCount").textContent="ဖတ်ရှုပြီး "+moves.length+" ခု · Filter ရလဒ် "+filtered.length+" ခု";
+  $("moveLoadMore").disabled=!movesHasMore;$("moveLoadMore").textContent=movesHasMore?"ပိုမိုကြည့်ရန် · နောက်ထပ် 100 ခု":"မှတ်တမ်းအားလုံး ဖတ်ပြီးပါပြီ";
+ };
+ ["moveFromDate","moveToDate","moveItemFilter","moveFieldFilter"].forEach(id=>$(id).onchange=renderMoveHistory);
+ $("moveLoadMore").onclick=async()=>{
+  const btn=$("moveLoadMore");btn.disabled=true;btn.textContent="ခဏစောင့်ပါ...";
+  try{
+   const {data:next,error}=await db.from("inventory_movements").select("inventory_id,movement_type,quantity,field_member_id,from_location,to_location,reason,note,created_at").eq("isp_id",ispId).order("created_at",{ascending:false}).range(movesOffset,movesOffset+99);
+   if(error)throw error;
+   const batch=next||[];moves.push(...batch);movesOffset+=batch.length;movesHasMore=batch.length===100;renderMoveHistory();
+  }catch(e){toast("Stock Movement History မဖတ်နိုင်ပါ: "+(e.message||e),"error");btn.disabled=false;}
+ };
+ renderMoveHistory();
  $("invSearch").oninput=e=>$("invTable").innerHTML=inventoryTable(data.filter(x=>JSON.stringify(x).toLowerCase().includes(e.target.value.toLowerCase())),canManage);
  if(canManage&&$("invExport"))$("invExport").onclick=()=>exportXlsx(data,"UR-ISP-Inventory.xlsx");
  if(!canManage){$("inventory").querySelectorAll("form input,form select,form textarea,form button").forEach(el=>el.disabled=true);$("inventory").querySelectorAll(".inv-open-form").forEach(el=>el.classList.add("hidden"));return;}
