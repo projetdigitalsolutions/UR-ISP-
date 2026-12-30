@@ -1168,13 +1168,6 @@ async function renderField(){
    if(!available.length)installIdMode.innerHTML+='<option value="" disabled>လက်ရှိ ပြန်သုံးနိုင်သော PPPoE ID မရှိပါ</option>';
    installIdMode.onchange=()=>{const existing=!!installIdMode.value;installIdInput.disabled=existing;installIdInput.required=!existing;installIdInput.value=existing?installIdMode.value:"";};
   }
-  const addMaterial=()=>{
-   const available=(inv||[]).filter(x=>Number(x.available_qty||0)>0&&String(x.category||"").toLowerCase()!=="onu");if(!available.length){msg("သင့် Field Stock ထဲတွင် အသုံးပြုနိုင်သော ပစ္စည်းမရှိပါ။ Admin ထံမှ Stock ထုတ်ယူပါ။","error");return;}
-   const d=document.createElement("div");d.className="formgrid material-row";
-   d.innerHTML='<div><label>Material</label><select class="mat-id">'+available.map(x=>'<option value="'+esc(x.id)+'" data-max="'+Number(x.available_qty||0)+'">'+esc(x.item_name)+' · လက်ကျန် '+Number(x.available_qty||0)+'</option>').join("")+'</select></div><div><label>Qty Used</label><input class="mat-qty" type="number" min="1" max="'+Number(available[0].available_qty||1)+'" step="1" value="1"></div><div style="grid-column:1/-1;display:flex;justify-content:flex-end"><button type="button" class="danger secondary remove-material" aria-label="Remove material">× ဖယ်ရှားရန်</button></div>';
-   const sel=d.querySelector(".mat-id"),qty=d.querySelector(".mat-qty");sel.onchange=()=>{const max=Number(sel.options[sel.selectedIndex].dataset.max||0);qty.max=String(max);qty.value=String(Math.min(Number(qty.value||1),max));};d.querySelector(".remove-material").onclick=()=>d.remove();$("materials").appendChild(d);form.elements.no_materials.checked=false;
-  };
-  const addMaterialButton=$("addMaterial");if(addMaterialButton)addMaterialButton.onclick=addMaterial;
   const onuDeviceSelect=$("reportOnuDevice"),ontMacInput=form.elements.ont_sn_mac;
   let complaintMissingMaterials=[];
   const materialOther=form.elements.material_other;
@@ -1258,9 +1251,9 @@ async function renderCompletionReports(){
   if(reportType==="COMPLAIN"){
    detail+='<b>ONT Serial / MAC:</b> '+esc(r.ont_sn_mac||"-")+'<br><b>Rx Optical Power:</b> '+esc(r.rx_power_dbm??"-")+' dBm<br><b>Complain အကြောင်းရင်း:</b> '+esc(r.root_cause||"-")+'<br><b>အသုံးပြုခဲ့ရသော ပစ္စည်းများ:</b> '+esc(r.repair_action||"-")+'<br><b>Remarks:</b> '+esc(r.remarks||"-")+'<br>';
   }else if(reportType==="RELOCATION"){
-   detail+='<b>Old Address:</b> '+esc(r.relocation_old_address||t.old_address||"-")+'<br><b>Old Ward:</b> '+esc(r.relocation_old_zone||t.old_zone||"-")+'<br><b>New Address:</b> '+esc(r.relocation_new_address||t.address||"-")+'<br><b>New Ward:</b> '+esc(r.relocation_new_zone||t.zone||"-")+'<br><b>New ONT MAC:</b> '+esc(r.ont_sn_mac||"-")+'<br><b>New Splitter Port:</b> '+esc(r.splitter_port||"-")+'<br><b>Drop Cable:</b> '+esc(r.drop_cable_m??"-")+' m<br><b>Fast Connector Qty:</b> '+esc(r.fast_conn_qty??0)+'<br><b>Rx Power:</b> '+esc(r.rx_power_dbm??"-")+' dBm<br><b>WAN Access:</b> '+esc(r.wan_access||"-")+'<br>';
+   detail+='<b>Old Address:</b> '+esc(r.relocation_old_address||t.old_address||"-")+'<br><b>Old Ward:</b> '+esc(r.relocation_old_zone||t.old_zone||"-")+'<br><b>New Address:</b> '+esc(r.relocation_new_address||t.address||"-")+'<br><b>New Ward:</b> '+esc(r.relocation_new_zone||t.zone||"-")+'<br><b>New ONT MAC:</b> '+esc(r.ont_sn_mac||"-")+'<br><b>New Splitter Port:</b> '+esc(r.splitter_port||"-")+'<br><b>အသုံးပြုခဲ့သော ပစ္စည်းများ:</b> '+esc(r.repair_action||"-")+'<br><b>Rx Power:</b> '+esc(r.rx_power_dbm??"-")+' dBm<br><b>WAN Access:</b> '+esc(r.wan_access||"-")+'<br>';
   }else{
-   detail+='<b>ONT MAC / Serial:</b> '+esc(r.ont_sn_mac||"-")+'<br><b>Splitter Port:</b> '+esc(r.splitter_port||"-")+'<br><b>Rx Power:</b> '+esc(r.rx_power_dbm??"-")+' dBm<br><b>Drop Cable:</b> '+esc(r.drop_cable_m??"-")+' m<br><b>Fast Connector:</b> '+esc(r.fast_conn_qty??0)+'<br><b>Install User ID:</b> '+esc(r.install_user_id==="__NO_PPPOE_ID__"?"ID အလွတ်":(r.install_user_id||"-"))+'<br><b>WAN Access:</b> '+esc(r.wan_access||"-")+'<br>';
+   detail+='<b>ONT MAC / Serial:</b> '+esc(r.ont_sn_mac||"-")+'<br><b>Splitter Port:</b> '+esc(r.splitter_port||"-")+'<br><b>အသုံးပြုခဲ့သော ပစ္စည်းများ:</b> '+esc(r.repair_action||"-")+'<br><b>Install User ID:</b> '+esc(r.install_user_id==="__NO_PPPOE_ID__"?"ID အလွတ်":(r.install_user_id||"-"))+'<br><b>Rx Power:</b> '+esc(r.rx_power_dbm??"-")+' dBm<br><b>WAN Access:</b> '+esc(r.wan_access||"-")+'<br>';
   }
   detail+='<b>Remarks:</b> '+esc(r.remarks||r.report_text||"-")+'<br><b>Photo:</b> '+photo+'</div></details>';
   const action=r.admin_verify==="Pending"?'<div class="actions">'+(can("tickets.approve")?'<button onclick="window.reviewCompletionReport(\''+r.id+'\',\'Approved\')">Approve</button>':"")+(can("tickets.rework")?'<button class="danger" onclick="window.reviewCompletionReport(\''+r.id+'\',\'Rework\')">Send Rework</button>':"")+'</div>':"";
