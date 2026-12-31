@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#123b78"><meta name="description" content="UR-ISP ISP operations portal"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="UR-ISP"><link rel="apple-touch-icon" href="./Gemini_Generated_Image_6165eb5664e6267e.png"><link rel="manifest" href="./manifest.webmanifest">
 <title>UR-ISP Portal</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
+<script src="https://unpkg.com/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <style>
@@ -185,7 +185,7 @@ button.app-download-link{border:1px solid #d8e4f0}
 <div id="loginView" class="login">
   <img class="ur-logo" src="./Gemini_Generated_Image_6165eb5664e6267e.png" alt="UR ISP"><h1>UR-ISP Portal</h1><div class="muted">ISP Operations & Customer Support</div>
   <div id="loginMessage" class="notice hidden"></div>
-  <form id="loginForm">
+  <form id="loginForm" onsubmit="if(!this.dataset.loginHandlerReady){const m=document.getElementById('loginMessage');m.textContent='Login စနစ် မပြည့်စုံသေးပါ။ Browser က လိုအပ်သော Script ကို မဖွင့်နိုင်ပါ။ စာမျက်နှာကို Refresh လုပ်ပါ။';m.className='notice error';return false;}">
     <label>Email</label><input id="email" type="email" autocomplete="username" required>
     <label>Password</label><input id="password" type="password" autocomplete="current-password" required>
     <label class="remember-row"><input id="rememberUsername" type="checkbox"> ဒီစက်မှာ Username ကို မှတ်ထားမယ်</label>
@@ -1911,6 +1911,7 @@ $("loginForm").onsubmit=async e=>{
   if(submitButton){submitButton.disabled=false;submitButton.textContent=originalButtonText;}
  }
 };
+$("loginForm").dataset.loginHandlerReady="true";
 $("logoutBtn").onclick=async()=>{if(sessionStorage.getItem(IMPERSONATION_KEY)){if(!confirm("Admin session မှ ပြန်ထွက်ပြီး Owner အပါအဝင် အကောင့်အားလုံးမှ Logout လုပ်မှာ သေချာပါသလား?"))return;await window.returnToOwnerPortal();if(sessionStorage.getItem(IMPERSONATION_KEY))return;}await db.auth.signOut();location.reload();};
 db.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"&&!sessionStorage.getItem(IMPERSONATION_KEY)){$("appView").classList.add("hidden");$("loginView").classList.remove("hidden");$("loginMessage").classList.add("hidden");}});
 window.addEventListener("unhandledrejection",e=>{const reason=e.reason;readableError(reason).then(m=>msg(m,"error"));});
