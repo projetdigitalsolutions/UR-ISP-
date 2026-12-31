@@ -1894,10 +1894,18 @@ $("loginForm").onsubmit=async e=>{
   await loadSession();
  }catch(err){
   const detail=err?.message||String(err);
-  $("loginMessage").textContent=detail.includes("Invalid login credentials")?"Email/Password ကို Supabase က လက်မခံပါ။ Email အပြည့်အစုံနှင့် လက်ရှိ Password ကို စစ်ဆေးပါ။":"Login/Portal Error: "+detail;
-  $("loginMessage").className="notice error";
-  $("loginView").classList.remove("hidden");
-  $("appView").classList.add("hidden");
+  const {data:{session:keptSession}}=await db.auth.getSession().catch(()=>({data:{session:null}}));
+  if(keptSession?.user?.id){
+   $("loginView").classList.add("hidden");
+   $("appView").classList.remove("hidden");
+   msg("Login အောင်မြင်ပါသည်။ Portal ဖွင့်ရာတွင် ပြဿနာရှိနေသည်: "+detail,"error");
+   console.error("UR ISP post-login initialization failed:",err);
+  }else{
+   $("loginMessage").textContent=detail.includes("Invalid login credentials")?"Email/Password ကို Supabase က လက်မခံပါ။ Email အပြည့်အစုံနှင့် လက်ရှိ Password ကို စစ်ဆေးပါ။":"Login Error: "+detail;
+   $("loginMessage").className="notice error";
+   $("loginView").classList.remove("hidden");
+   $("appView").classList.add("hidden");
+  }
  }finally{
   loginInProgress=false;
   if(submitButton){submitButton.disabled=false;submitButton.textContent=originalButtonText;}
@@ -1906,7 +1914,7 @@ $("loginForm").onsubmit=async e=>{
 $("logoutBtn").onclick=async()=>{if(sessionStorage.getItem(IMPERSONATION_KEY)){if(!confirm("Admin session မှ ပြန်ထွက်ပြီး Owner အပါအဝင် အကောင့်အားလုံးမှ Logout လုပ်မှာ သေချာပါသလား?"))return;await window.returnToOwnerPortal();if(sessionStorage.getItem(IMPERSONATION_KEY))return;}await db.auth.signOut();location.reload();};
 db.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"&&!sessionStorage.getItem(IMPERSONATION_KEY)){$("appView").classList.add("hidden");$("loginView").classList.remove("hidden");$("loginMessage").classList.add("hidden");}});
 window.addEventListener("unhandledrejection",e=>{const reason=e.reason;readableError(reason).then(m=>msg(m,"error"));});
-loadSession().catch(e=>{ $("loginMessage").textContent=e.message; $("loginMessage").className="notice error"; $("loginView").classList.remove("hidden");});
+loadSession().catch(async e=>{const {data:{session}}=await db.auth.getSession().catch(()=>({data:{session:null}}));if(session?.user?.id){$("loginView").classList.add("hidden");$("appView").classList.remove("hidden");msg("Session ရှိနေပါသည်။ Portal စတင်ဖွင့်ရာတွင် ပြဿနာရှိနေသည်: "+(e?.message||String(e)),"error");console.error("UR ISP session restore failed:",e);}else{$("loginMessage").textContent=e?.message||String(e);$("loginMessage").className="notice error";$("loginView").classList.remove("hidden");$("appView").classList.add("hidden");}});
 })();
 </script>
 <script id="urisp-ios-install-guide">
