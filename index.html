@@ -1872,9 +1872,39 @@ async function renderReports(){
 
 async function renderPage(id){clearMsg();try{if(!state.owner&&!activePlan()&&!["dashboard","inventory","changePassword"].includes(id))throw new Error("Subscription ပိတ်ထားသဖြင့် ဒီ Feature ကို အသုံးမပြုနိုင်ပါ။");if(!state.owner&&id==="finance"&&!hasFeature("finance"))throw new Error("သင့် Plan တွင် Finance Feature မပါဝင်ပါ။ Growth သို့မဟုတ် Enterprise သို့ Upgrade လုပ်ပါ။");if(id==="completion"&&!state.owner&&state.member?.role!=="admin"&&!can("tickets.approve")&&!can("tickets.rework"))throw new Error("Completion Report Approve / Rework permission မရှိပါ။");if(id==="dashboard")await renderDashboard();if(id==="customers")await renderCustomers();if(id==="tickets")await renderTickets();if(id==="completion")await renderCompletionReports();if(id==="intake")await renderIntake();if(id==="field")await renderField();if(id==="inventory")await renderInventory();if(id==="members")await renderMembers();if(id==="owner")await renderOwner();if(id==="plans")await renderPlans();if(id==="internetPackages")await renderInternetPackages();if(id==="finance")await renderFinance();if(id==="reports")await renderReports();if(id==="auditLogs")await renderAuditLogs();if(id==="billingSettings")await renderBillingSettings();if(id==="changePassword"){if(state.owner||state.member?.role!=="admin")throw new Error("ISP Admin သာ Password ပြောင်းနိုင်ပါသည်။");await renderChangePassword();}}catch(e){msg(e.message||String(e),"error");}}
 window.go=id=>{showPage(id);renderPage(id).catch(e=>msg(e.message,"error"));};
-$("loginForm").onsubmit=async e=>{e.preventDefault();$("loginMessage").classList.add("hidden");const {error}=await db.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error){$("loginMessage").textContent=error.message;$("loginMessage").className="notice error";return;}try{await loadSession();}catch(err){$("loginMessage").textContent="Login အောင်မြင်ပါတယ်၊ ဒါပေမယ့် Portal ဖွင့်ရာမှာ ပြဿနာရှိနေပါတယ်: "+(err.message||String(err));$("loginMessage").className="notice error";$("loginView").classList.remove("hidden");$("appView").classList.add("hidden");}};
+let loginInProgress=false;
+$("loginForm").onsubmit=async e=>{
+ e.preventDefault();
+ if(loginInProgress)return;
+ loginInProgress=true;
+ const submitButton=$("loginForm").querySelector('button[type="submit"],button:not([type])');
+ const originalButtonText=submitButton?.textContent||"Sign in";
+ if(submitButton){submitButton.disabled=true;submitButton.textContent="Signing in...";}
+ $("loginMessage").classList.add("hidden");
+ try{
+  const email=$("email").value.trim();
+  const password=$("password").value;
+  if(!email||!password)throw new Error("Email နှင့် Password နှစ်ခုလုံး ဖြည့်ပေးပါ။");
+  const {data,error}=await db.auth.signInWithPassword({email,password});
+  if(error)throw error;
+  if(!data?.session)throw new Error("Login Session မရရှိပါ။ စာမျက်နှာကို Refresh လုပ်ပြီး ထပ်မံကြိုးစားပါ။");
+  const {data:{session:verifiedSession},error:sessionError}=await db.auth.getSession();
+  if(sessionError)throw sessionError;
+  if(!verifiedSession?.user?.id)throw new Error("Login Session ကို အတည်မပြုနိုင်ပါ။ Browser Cookie/Storage ကို စစ်ဆေးပါ။");
+  await loadSession();
+ }catch(err){
+  const detail=err?.message||String(err);
+  $("loginMessage").textContent=detail.includes("Invalid login credentials")?"Email/Password ကို Supabase က လက်မခံပါ။ Email အပြည့်အစုံနှင့် လက်ရှိ Password ကို စစ်ဆေးပါ။":"Login/Portal Error: "+detail;
+  $("loginMessage").className="notice error";
+  $("loginView").classList.remove("hidden");
+  $("appView").classList.add("hidden");
+ }finally{
+  loginInProgress=false;
+  if(submitButton){submitButton.disabled=false;submitButton.textContent=originalButtonText;}
+ }
+};
 $("logoutBtn").onclick=async()=>{if(sessionStorage.getItem(IMPERSONATION_KEY)){if(!confirm("Admin session မှ ပြန်ထွက်ပြီး Owner အပါအဝင် အကောင့်အားလုံးမှ Logout လုပ်မှာ သေချာပါသလား?"))return;await window.returnToOwnerPortal();if(sessionStorage.getItem(IMPERSONATION_KEY))return;}await db.auth.signOut();location.reload();};
-db.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"&&!sessionStorage.getItem(IMPERSONATION_KEY)){$("appView").classList.add("hidden");$("loginView").classList.remove("hidden");$("loginForm").reset();}});
+db.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"&&!sessionStorage.getItem(IMPERSONATION_KEY)){$("appView").classList.add("hidden");$("loginView").classList.remove("hidden");$("loginMessage").classList.add("hidden");}});
 window.addEventListener("unhandledrejection",e=>{const reason=e.reason;readableError(reason).then(m=>msg(m,"error"));});
 loadSession().catch(e=>{ $("loginMessage").textContent=e.message; $("loginMessage").className="notice error"; $("loginView").classList.remove("hidden");});
 })();
