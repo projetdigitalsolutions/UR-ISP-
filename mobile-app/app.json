@@ -7,21 +7,21 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "scheme": "urisp",
-    "icon": "../Gemini_Generated_Image_6165eb5664e6267e.png",
+    "icon": "./assets/app-icon.png",
     "ios": {
-      "icon": "../Gemini_Generated_Image_6165eb5664e6267e.png",
+      "icon": "./assets/app-icon.png",
       "supportsTablet": true,
       "bundleIdentifier": "asia.urisp.mobile"
     },
     "android": {
       "package": "asia.urisp.mobile",
       "adaptiveIcon": {
-        "foregroundImage": "../Gemini_Generated_Image_6165eb5664e6267e.png",
+        "foregroundImage": "./assets/app-icon.png",
         "backgroundColor": "#123B78"
       }
     },
     "splash": {
-      "image": "../Gemini_Generated_Image_6165eb5664e6267e.png",
+      "image": "./assets/app-icon.png",
       "resizeMode": "contain",
       "backgroundColor": "#123B78"
     }
