@@ -47,7 +47,10 @@ jobs:
         run: |
           npx --yes eas-cli@latest build --platform android --profile preview --non-interactive --json > eas-build.json
           BUILD_ID="$(node -e "const x=require('./eas-build.json'); const b=Array.isArray(x)?x[0]:x; if(!b?.id) process.exit(2); process.stdout.write(b.id)")"
-          npx --yes eas-cli@latest build:download --id "$BUILD_ID" --path ./UR-ISP.apk
+          npx --yes eas-cli@latest build:download --build-id "$BUILD_ID" --non-interactive
+          APK_PATH="$(find . -maxdepth 2 -type f -name '*.apk' ! -path './node_modules/*' -print -quit)"
+          test -n "$APK_PATH"
+          cp "$APK_PATH" ./UR-ISP.apk
           test -s ./UR-ISP.apk
 
       - name: Publish APK as public GitHub Release download
