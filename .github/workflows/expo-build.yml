@@ -2,6 +2,12 @@ name: UR ISP Mobile - Android Build
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - mobile-app-foundation
+    paths:
+      - 'mobile-app/**'
+      - '.github/workflows/expo-build.yml'
 
 permissions:
   contents: read
