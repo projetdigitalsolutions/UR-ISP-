@@ -10,7 +10,7 @@ on:
       - '.github/workflows/expo-build.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   android-preview:
@@ -44,4 +44,17 @@ jobs:
         working-directory: mobile-app
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: npx --yes eas-cli@latest build --platform android --profile preview --non-interactive
+        run: |
+          npx --yes eas-cli@latest build --platform android --profile preview --non-interactive --json > eas-build.json
+          BUILD_ID="$(node -e "const x=require('./eas-build.json'); const b=Array.isArray(x)?x[0]:x; if(!b?.id) process.exit(2); process.stdout.write(b.id)")"
+          npx --yes eas-cli@latest build:download --id "$BUILD_ID" --path ./UR-ISP.apk
+          test -s ./UR-ISP.apk
+
+      - name: Publish APK as public GitHub Release download
+        working-directory: mobile-app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="urisp-android-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" ./UR-ISP.apk --repo "${GITHUB_REPOSITORY}" --title "UR ISP Android App ${GITHUB_RUN_NUMBER}" --notes "Official UR ISP Android APK. Install/update this APK on Android."
+
