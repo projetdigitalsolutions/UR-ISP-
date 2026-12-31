@@ -236,23 +236,26 @@ const installButton=document.getElementById("installAppBtn");
 let deferredInstallPrompt=null;
 const isIOSDevice=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 const isAppInstalled=()=>window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true;
-if(isIOSDevice&&!isAppInstalled()){installButton.hidden=false;installButton.textContent="Install App";}
-window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();deferredInstallPrompt=event;installButton.hidden=false;installButton.textContent="Install App";});
-installButton.addEventListener("click",async()=>{
- if(deferredInstallPrompt){
-  deferredInstallPrompt.prompt();
-  await deferredInstallPrompt.userChoice;
-  deferredInstallPrompt=null;
-  installButton.hidden=true;
-  return;
- }
- if(isIOSDevice){
-  alert("UR ISP Portal ကို Home Screen မှာ Install လုပ်ရန်:\n1. Safari ရဲ့ Share ခလုတ်ကို နှိပ်ပါ။\n2. Add to Home Screen ကို ရွေးပါ။\n3. Add ကို နှိပ်ပါ။");
- }else{
-  alert("UR ISP Portal ကို Install လုပ်ရန် Chrome ရဲ့ ⋮ Menu ကို နှိပ်ပြီး Install app သို့မဟုတ် Add to Home screen ကို ရွေးပါ။");
- }
-});
-window.addEventListener("appinstalled",()=>{installButton.hidden=true;});
+// The login-page install control was removed; keep these optional listeners null-safe.
+if(installButton){
+ if(isIOSDevice&&!isAppInstalled()){installButton.hidden=false;installButton.textContent="Install App";}
+ window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();deferredInstallPrompt=event;installButton.hidden=false;installButton.textContent="Install App";});
+ installButton.addEventListener("click",async()=>{
+  if(deferredInstallPrompt){
+   deferredInstallPrompt.prompt();
+   await deferredInstallPrompt.userChoice;
+   deferredInstallPrompt=null;
+   installButton.hidden=true;
+   return;
+  }
+  if(isIOSDevice){
+   alert("UR ISP Portal ကို Home Screen မှာ Install လုပ်ရန်:\\n1. Safari ရဲ့ Share ခလုတ်ကို နှိပ်ပါ။\\n2. Add to Home Screen ကို ရွေးပါ။\\n3. Add ကို နှိပ်ပါ။");
+  }else{
+   alert("UR ISP Portal ကို Install လုပ်ရန် Chrome ရဲ့ ⋮ Menu ကို နှိပ်ပြီး Install app သို့မဟုတ် Add to Home screen ကို ရွေးပါ။");
+  }
+ });
+ window.addEventListener("appinstalled",()=>{installButton.hidden=true;});
+}
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.warn("Service worker registration failed",error)));}
 
 // Build identifier is embedded and automatically refreshed on every Main release.
