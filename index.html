@@ -1403,7 +1403,7 @@ async function ownerSha256(blob){
  return H.map(x=>x.toString(16).padStart(8,"0")).join("");
 }
 function ownerSafeBackupSheetName(name,used){
- const base=String(name||"Sheet").replace(/[:\\/?*\\[\\]]/g," ").replace(/\\s+/g," ").trim().slice(0,31)||"Sheet";
+ const base=String(name||"Sheet").replace(/[:\\/?*\[\]]/g," ").replace(/\s+/g," ").trim().slice(0,31)||"Sheet";
  let candidate=base,n=2;
  while(used.has(candidate.toLowerCase())){const suffix=" ("+n+++")";candidate=base.slice(0,31-suffix.length)+suffix;}
  used.add(candidate.toLowerCase());return candidate;
