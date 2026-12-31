@@ -187,6 +187,8 @@ Deno.serve(async (req) => {
         "tickets.view","tickets.create","tickets.update",
         "inventory.view","inventory.consume","inventory.manage",
         "finance.view","finance.manage","reports.view",
+        "tickets.approve","tickets.rework",
+        "service_invoices.view","service_invoices.manage",
       ]);
       const requestedPermissions = Array.isArray(body.custom_permissions)
         ? body.custom_permissions.map((key) => String(key))
@@ -311,6 +313,69 @@ Deno.serve(async (req) => {
       if (auditErr) return reply({ error: auditErr.message }, 500);
       if (!audit) return reply({ error: "Active impersonation audit record was not found" }, 404);
       return reply({ ok: true });
+    }
+
+
+
+    if (action === "owner_isp_destructive_action") {
+      if (!isOwner) return reply({ error: "Platform Owner access required" }, 403);
+      const ispId = String(body.isp_id || "").trim();
+      const backupId = String(body.backup_id || "").trim();
+      const operation = String(body.operation || "").trim();
+      const ownerPassword = String(body.owner_password || "");
+      if (!ispId || !backupId || !["reset", "delete"].includes(operation) || !ownerPassword) {
+        return reply({ error: "ISP, verified backup, valid operation and Owner password are required" }, 400);
+      }
+      const ownerEmail = String(caller.email || "").trim();
+      if (!ownerEmail) return reply({ error: "Owner login email could not be verified" }, 403);
+      const passwordClient = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+      const { data: passwordAuth, error: passwordErr } = await passwordClient.auth.signInWithPassword({
+        email: ownerEmail, password: ownerPassword,
+      });
+      if (passwordErr || passwordAuth.user?.id !== caller.id) {
+        return reply({ error: "Owner password မှားနေပါသည်။ Password ကို ပြန်စစ်ပါ။" }, 403);
+      }
+      const { data: result, error: rpcErr } = await adminClient.rpc("owner_isp_destructive_action", {
+        p_isp_id: ispId,
+        p_backup_id: backupId,
+        p_action: operation,
+        p_owner_user_id: caller.id,
+      });
+      if (rpcErr) return reply({ error: rpcErr.message }, 400);
+      const userIds = Array.isArray(result?.user_ids_to_delete) ? result.user_ids_to_delete : [];
+      const authDeleteErrors: string[] = [];
+      for (const userId of userIds) {
+        const { error } = await adminClient.auth.admin.deleteUser(String(userId));
+        if (error) authDeleteErrors.push(String(userId) + ": " + error.message);
+      }
+      return reply({ ...result, auth_delete_errors: authDeleteErrors });
+    }
+
+    if (action === "owner_export_isp_backup_data") {
+      if (!isOwner) return reply({ error: "Platform Owner access required" }, 403);
+      const ispId = String(body.isp_id || "").trim();
+      const table = String(body.table || "").trim();
+      const allowedTables = new Set(["google_sheet_backup_isps", "google_sheet_backup_queue", "report_order_lot_debits"]);
+      if (!ispId || !allowedTables.has(table)) return reply({ error: "Invalid ISP or backup table" }, 400);
+      let rows: unknown[] = [];
+      if (table === "report_order_lot_debits") {
+        const { data: orders, error: ordersErr } = await adminClient.from("report_orders").select("id").eq("isp_id", ispId);
+        if (ordersErr) return reply({ error: "Could not load ISP report orders", details: ordersErr.message }, 500);
+        const ids = (orders || []).map((r: { id: string }) => r.id);
+        for (let i = 0; i < ids.length; i += 200) {
+          const { data, error } = await adminClient.from("report_order_lot_debits").select("*").in("report_order_id", ids.slice(i, i + 200));
+          if (error) return reply({ error: "Could not export ISP report credit debits", details: error.message }, 500);
+          rows.push(...(data || []));
+        }
+      } else {
+        for (let offset = 0; ; offset += 1000) {
+          const { data, error } = await adminClient.from(table).select("*").eq("isp_id", ispId).range(offset, offset + 999);
+          if (error) return reply({ error: "Could not export protected ISP backup data", details: error.message }, 500);
+          rows.push(...(data || []));
+          if (!data || data.length < 1000) break;
+        }
+      }
+      return reply({ ok: true, rows });
     }
 
     return reply({ error: "Unsupported action" }, 400);
